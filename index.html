@@ -1,0 +1,99 @@
+index.html
+<!DOCTYPE html>
+<html lang="az">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mehdi Zuhur Academy</title>
+  <style>
+    body { font-family: sans-serif; max-width: 720px; margin: 24px auto; padding: 0 16px; background: #f4f6f8; }
+    .card { background: #fff; padding: 20px; border-radius: 12px; margin-bottom: 16px; box-shadow: 0 4px 14px rgba(0,0,0,.07); }
+    input, textarea, button { width: 100%; padding: 11px; margin-top: 8px; box-sizing: border-box; border-radius: 8px; }
+    button { background: #0f5132; color: #fff; border: 0; font-weight: 600; cursor: pointer; }
+    .row { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+    .row button { width: auto; padding: 8px 14px; }
+    .hidden { display: none; }
+    #err { color: #b02a37; min-height: 20px; }
+  </style>
+</head>
+<body>
+  <div id="loginView" class="card">
+    <h2>Mehdi Zuhur Academy</h2>
+    <p>Kodunu yaz (məs: MZA-01 və ya TCH-01):</p>
+    <input id="codeInput" type="text" placeholder="Kod" />
+    <button id="loginBtn">Daxil ol</button>
+    <p id="err"></p>
+  </div>
+
+  <div id="appView" class="hidden">
+    <div class="card row">
+      <div><h2 id="welcome"></h2><small id="roleLabel"></small></div>
+      <button id="logoutBtn">Çıxış</button>
+    </div>
+
+    <div id="studentPanel" class="hidden">
+      <div class="card"><h3>Siniflər</h3><ul id="classesList"></ul></div>
+      <div class="card"><h3>Tapşırıqlar</h3><ul id="assignmentsList"></ul></div>
+      <div class="card">
+        <h3>Cavab göndər</h3>
+        <input id="subTitle" placeholder="Tapşırığın adı" />
+        <textarea id="subText" rows="3" placeholder="Cavabın"></textarea>
+        <button id="sendSubBtn">Göndər</button>
+        <p id="subStatus"></p>
+      </div>
+      <div class="card"><h3>Mesajlar</h3><ul id="messagesList"></ul></div>
+    </div>
+
+    <div id="teacherPanel" class="hidden">
+      <div class="card">
+        <h3>Yeni tapşırıq</h3>
+        <input id="assignTitle" placeholder="Tapşırıq başlığı" />
+        <button id="addAssignBtn">Əlavə et</button>
+      </div>
+      <div class="card">
+        <h3>Yeni mesaj</h3>
+        <input id="msgText" placeholder="Mesaj mətni" />
+        <button id="addMsgBtn">Göndər</button>
+      </div>
+      <div class="card"><h3>Göndərilən cavablar</h3><ul id="submissionsList"></ul></div>
+    </div>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import { getFirestore, collection, query, where, getDocs, addDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyCwsIinE7TUvigJIFizFd6pq1swLGwx3k8",
+      authDomain: "mehdi-z.firebaseapp.com",
+      projectId: "mehdi-z",
+      storageBucket: "mehdi-z.firebasestorage.app",
+      messagingSenderId: "59251691878",
+      appId: "1:59251691878:web:4e7597f22d63e52e65b8a7",
+      measurementId: "G-BSRW1EZS6H"
+    };
+
+    const db = getFirestore(initializeApp(firebaseConfig));
+    const loginView = document.getElementById("loginView");
+    const appView = document.getElementById("appView");
+    let currentUser = null;
+
+    async function fillList(colName, elId, fmt) {
+      const snap = await getDocs(collection(db, colName));
+      const ul = document.getElementById(elId);
+      ul.innerHTML = "";
+      snap.forEach(d => {
+        const li = document.createElement("li");
+        li.textContent = fmt(d.data());
+        ul.appendChild(li);
+      });
+    }
+
+    async function openDashboard(user) {
+      currentUser = user;
+      loginView.classList.add("hidden");
+      appView.classList.remove("hidden");
+      document.getElementById("welcome").textContent = `Xoş gəldin, ${user.fullName || user.code}`;
+      if (user.role === "teacher") {
+        document.getElementById("roleLabel").textContent = "Müəllim paneli";
+        document.getElementById("teacherPanel").classList.remove("hidden");
