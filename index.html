@@ -32,6 +32,17 @@
     #regOk, #forgotOk { color: #0f5132; font-weight: 700; min-height: 20px; margin-top: 8px; font-size: 15px; }
     .forgot-box { margin-top: 14px; padding-top: 12px; border-top: 1px solid #e2e8f0; }
     a { color: #0f5132; font-weight: 600; word-break: break-all; }
+
+    /* WhatsApp qrup chatı */
+    .chat-box { background: #efeae2; border-radius: 12px; padding: 12px; max-height: 380px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; }
+    .msg-bubble { max-width: 82%; padding: 8px 12px; border-radius: 12px; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,0.08); }
+    .msg-bubble.mine { align-self: flex-end; background: #d9fdd3; }
+    .msg-meta { font-size: 11px; color: #475569; font-weight: 700; margin-bottom: 3px; }
+    .msg-time { font-size: 10px; color: #64748b; text-align: right; margin-top: 4px; }
+    .chat-form { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
+    .chat-send-row { display: flex; gap: 8px; align-items: center; }
+    .chat-send-row input { margin-top: 0; flex: 1; }
+    .chat-send-row button { margin-top: 0; width: auto; padding: 10px 18px; }
   </style>
 </head>
 <body>
@@ -94,6 +105,19 @@
     </div>
 
     <div class="card">
+      <h3>Mehdi Zuhur — Ümumi Qrup Chatı</h3>
+      <div id="groupChatBox" class="chat-box">Mesajlar yüklənir...</div>
+      <form id="groupChatForm" class="chat-form">
+        <input id="chatLinkInput" type="url" placeholder="Link əlavə et (Zoom, Meet, PDF, YouTube - vacib deyil)" />
+        <div class="chat-send-row">
+          <input id="chatTextInput" type="text" placeholder="Mesaj yaz..." autocomplete="off" />
+          <button type="submit">Göndər</button>
+        </div>
+      </form>
+      <p id="chatStatus" style="margin:6px 0 0 0;color:#b02a37;font-size:13px;"></p>
+    </div>
+
+    <div class="card">
       <h3>Şəxsi kabinet</h3>
       <div id="profileBox"></div>
     </div>
@@ -110,7 +134,6 @@
         <p id="subStatus"></p>
       </div>
       <div class="card"><h3>Mənim cavablarım və yoxlanma</h3><div id="mySubmissionsList"></div></div>
-      <div class="card"><h3>Mesajlar və linklər</h3><div id="msgsList"></div></div>
     </div>
 
     <div id="teacherPanel" class="hidden">
@@ -131,18 +154,6 @@
       </div>
 
       <div class="card">
-        <h3>Uşaqlara mesaj və link göndər</h3>
-        <select id="msgTarget">
-          <option value="ALL">Bütün şagirdlərə</option>
-        </select>
-        <input id="msgText" placeholder="Mesaj mətni" />
-        <input id="msgLink" type="url" placeholder="Link (Zoom, Meet, YouTube və s. - vacib deyil)" />
-        <button id="sendMsgBtn" type="button">Mesaj göndər</button>
-        <p id="msgStatus"></p>
-        <div id="teacherMsgsList"></div>
-      </div>
-
-      <div class="card">
         <h3>Şagirdlərin tapşırıq cavabları (Səhv / Düz yoxlama)</h3>
         <div id="teacherSubmissionsList"></div>
       </div>
@@ -152,7 +163,7 @@
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
     import {
-      getFirestore, collection, query, where, getDocs, addDoc, doc, updateDoc
+      getFirestore, collection, query, where, getDocs, addDoc, doc, updateDoc, onSnapshot, orderBy, limit
     } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
     const firebaseConfig = {
@@ -190,7 +201,14 @@
     const errEl = document.getElementById("err");
     const regErr = document.getElementById("regErr");
     const regOk = document.getElementById("regOk");
+    const groupChatBox = document.getElementById("groupChatBox");
+    const groupChatForm = document.getElementById("groupChatForm");
+    const chatTextInput = document.getElementById("chatTextInput");
+    const chatLinkInput = document.getElementById("chatLinkInput");
+    const chatStatus = document.getElementById("chatStatus");
+
     let currentUser = null;
+    let unsubscribeChat = null;
 
     function normalizePhone(p) {
       return p.replace(/\s+/g, "").trim();
@@ -207,6 +225,72 @@
       if (/^https?:\/\//i.test(trimmed)) return trimmed;
       return "";
     }
+
+    function formatTime(ts) {
+      if (!ts) return "";
+      const d = new Date(ts);
+      return d.toLocaleTimeString("az-AZ", { hour: "2-digit", minute: "2-digit" });
+    }
+
+    function startGroupChat(user) {
+      if (unsubscribeChat) {
+        unsubscribeChat();
+        unsubscribeChat = null;
+      }
+      const q = query(collection(db, "groupMessages"), orderBy("createdAt", "asc"), limit(100));
+      unsubscribeChat = onSnapshot(q, (snap) => {
+        groupChatBox.innerHTML = "";
+        if (snap.empty) {
+          groupChatBox.innerHTML = `<div style="text-align:center;color:#475569;font-size:13px;">Qrupda hələ mesaj yoxdur. İlk mesajı sən yaz!</div>`;
+          return;
+        }
+        snap.forEach((docSnap) => {
+          const m = docSnap.data();
+          const isMine = m.senderCode === user.code;
+          const url = safeUrl(m.link);
+          const roleTag = m.senderRole === "teacher" ? "Müəllim" : "Şagird";
+          const div = document.createElement("div");
+          div.className = "msg-bubble" + (isMine ? " mine" : "");
+          div.innerHTML = `
+            <div class="msg-meta">${escapeHtml(m.senderName || m.senderCode)} · ${roleTag}</div>
+            ${m.text ? `<div>${escapeHtml(m.text)}</div>` : ""}
+            ${url ? `<div style="margin-top:4px;"><a href="${escapeHtml(url)}" target="_blank" rel="noopener">Linki aç</a></div>` : ""}
+            <div class="msg-time">${escapeHtml(formatTime(m.createdAt))}</div>
+          `;
+          groupChatBox.appendChild(div);
+        });
+        groupChatBox.scrollTop = groupChatBox.scrollHeight;
+      }, () => {
+        groupChatBox.innerHTML = `<div style="color:#b02a37;">Chat yüklənmədi (Firestore icazələrini yoxla).</div>`;
+      });
+    }
+
+    groupChatForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      chatStatus.textContent = "";
+      if (!currentUser) return;
+      const text = chatTextInput.value.trim();
+      const link = safeUrl(chatLinkInput.value);
+      if (!text && !link) {
+        chatStatus.textContent = "Mesaj və ya düzgün https:// linki yaz.";
+        return;
+      }
+      const displayName = currentUser.fullName || [currentUser.firstName, currentUser.lastName].filter(Boolean).join(" ") || currentUser.code;
+      try {
+        await addDoc(collection(db, "groupMessages"), {
+          senderCode: currentUser.code,
+          senderName: displayName,
+          senderRole: currentUser.role || "student",
+          text,
+          link,
+          createdAt: Date.now()
+        });
+        chatTextInput.value = "";
+        chatLinkInput.value = "";
+      } catch (_) {
+        chatStatus.textContent = "Mesaj göndərilmədi.";
+      }
+    });
 
     async function renderTopCodes() {
       codesListEl.innerHTML = "";
@@ -363,7 +447,6 @@
     }
 
     async function loadStudentData(user) {
-      // Siniflər
       const classesEl = document.getElementById("classesList");
       classesEl.innerHTML = "";
       try {
@@ -377,7 +460,6 @@
         });
       } catch (_) {}
 
-      // PDF / materiallar
       const matEl = document.getElementById("studentMaterialsList");
       matEl.innerHTML = "";
       try {
@@ -396,7 +478,6 @@
         });
       } catch (_) {}
 
-      // Tapşırıqlar
       const tasksEl = document.getElementById("tasksList");
       tasksEl.innerHTML = "";
       try {
@@ -413,7 +494,6 @@
         });
       } catch (_) {}
 
-      // Şagirdin öz cavabları və yoxlanma statusu
       const mySubEl = document.getElementById("mySubmissionsList");
       mySubEl.innerHTML = "";
       try {
@@ -440,48 +520,9 @@
           mySubEl.appendChild(div);
         });
       } catch (_) {}
-
-      // Mesajlar və linklər
-      const msgsEl = document.getElementById("msgsList");
-      msgsEl.innerHTML = "";
-      try {
-        const snap = await getDocs(collection(db, "messages"));
-        const docs = [];
-        snap.forEach((d) => docs.push(d.data()));
-        docs.filter((m) => !m.targetCode || m.targetCode === "ALL" || m.targetCode === user.code)
-            .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0))
-            .forEach((m) => {
-              const url = safeUrl(m.link);
-              const div = document.createElement("div");
-              div.className = "item";
-              div.innerHTML = `
-                <div>${escapeHtml(m.text || "")}</div>
-                ${url ? `<div style="margin-top:6px;"><a href="${escapeHtml(url)}" target="_blank" rel="noopener">Linki aç</a></div>` : ""}
-              `;
-              msgsEl.appendChild(div);
-            });
-        if (!msgsEl.innerHTML) msgsEl.innerHTML = `<div class="item">Hələ mesaj yoxdur.</div>`;
-      } catch (_) {}
     }
 
     async function loadTeacherData() {
-      // Şagird siyahısı (ünvanlı mesaj üçün)
-      const targetSel = document.getElementById("msgTarget");
-      targetSel.innerHTML = `<option value="ALL">Bütün şagirdlərə</option>`;
-      try {
-        const snap = await getDocs(collection(db, "accessCodes"));
-        snap.forEach((d) => {
-          const u = d.data();
-          if (u.role === "student" && u.code) {
-            const opt = document.createElement("option");
-            opt.value = u.code;
-            opt.textContent = `${u.fullName || u.code} (${u.code})`;
-            targetSel.appendChild(opt);
-          }
-        });
-      } catch (_) {}
-
-      // Materiallar
       const matEl = document.getElementById("teacherMaterialsList");
       matEl.innerHTML = "";
       try {
@@ -498,25 +539,6 @@
         });
       } catch (_) {}
 
-      // Göndərilmiş mesajlar
-      const msgEl = document.getElementById("teacherMsgsList");
-      msgEl.innerHTML = "";
-      try {
-        const snap = await getDocs(collection(db, "messages"));
-        const docs = [];
-        snap.forEach((d) => docs.push(d.data()));
-        docs.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
-        docs.slice(0, 10).forEach((m) => {
-          const url = safeUrl(m.link);
-          const div = document.createElement("div");
-          div.className = "item";
-          div.innerHTML = `<strong>Kimə:</strong> ${escapeHtml(m.targetCode || "ALL")} — ${escapeHtml(m.text || "")}` +
-            (url ? ` <a href="${escapeHtml(url)}" target="_blank" rel="noopener">[Link]</a>` : "");
-          msgEl.appendChild(div);
-        });
-      } catch (_) {}
-
-      // Şagird cavabları və yoxlama düymələri
       const subEl = document.getElementById("teacherSubmissionsList");
       subEl.innerHTML = "";
       try {
@@ -584,6 +606,7 @@
       document.getElementById("teacherPanel").classList.toggle("hidden", !isTeacher);
 
       renderProfile(user);
+      startGroupChat(user);
 
       if (isTeacher) {
         await loadTeacherData();
@@ -616,6 +639,10 @@
     });
 
     logoutBtn.addEventListener("click", () => {
+      if (unsubscribeChat) {
+        unsubscribeChat();
+        unsubscribeChat = null;
+      }
       currentUser = null;
       codeInput.value = "";
       appView.classList.add("hidden");
@@ -676,32 +703,6 @@
         await loadTeacherData();
       } catch (e) {
         status.textContent = "Paylaşılmadı (Firebase icazələrini yoxla).";
-      }
-    });
-
-    document.getElementById("sendMsgBtn").addEventListener("click", async () => {
-      const targetCode = document.getElementById("msgTarget").value;
-      const text = document.getElementById("msgText").value.trim();
-      const link = safeUrl(document.getElementById("msgLink").value);
-      const status = document.getElementById("msgStatus");
-      if (!text && !link) {
-        status.textContent = "Mesaj və ya link yaz.";
-        return;
-      }
-      try {
-        await addDoc(collection(db, "messages"), {
-          targetCode,
-          text,
-          link,
-          fromCode: currentUser?.code || "",
-          createdAt: Date.now()
-        });
-        status.textContent = "Mesaj göndərildi.";
-        document.getElementById("msgText").value = "";
-        document.getElementById("msgLink").value = "";
-        await loadTeacherData();
-      } catch (e) {
-        status.textContent = "Göndərilmədi (Firebase icazələrini yoxla).";
       }
     });
 
