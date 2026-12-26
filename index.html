@@ -16,7 +16,7 @@
     .tabs button { margin-top: 0; }
     .hidden { display: none; }
     #err, #regErr { color: #b02a37; min-height: 20px; margin-top: 8px; }
-    #regOk { color: #0f5132; font-weight: 600; min-height: 20px; margin-top: 8px; }
+    #regOk { color: #0f5132; font-weight: 700; min-height: 20px; margin-top: 8px; font-size: 16px; }
   </style>
 </head>
 <body>
@@ -45,9 +45,8 @@
       <input id="regFather" type="text" placeholder="Ata adı" />
       <input id="regAge" type="number" placeholder="Yaş" min="5" max="99" />
       <input id="regPhone" type="tel" placeholder="Nömrəsi (məs: +994501234567)" />
-      <input id="regCode" type="text" placeholder="Giriş kodu (məs: MZA-05 və ya TCH-02)" />
       <input id="regTeacherKey" type="password" class="hidden" placeholder="Müəllim təsdiq kodu" />
-      <button id="regBtn" type="button">Qeydiyyatı tamamla</button>
+      <button id="regBtn" type="button">Qeydiyyatı tamamla və kod al</button>
       <div id="regErr"></div>
       <div id="regOk"></div>
     </div>
@@ -133,6 +132,18 @@
       regTeacherKey.classList.toggle("hidden", regRole.value !== "teacher");
     });
 
+    async function generateUniqueCode(role) {
+      const prefix = role === "teacher" ? "TCH" : "MZA";
+      for (let i = 0; i < 15; i++) {
+        const num = Math.floor(1000 + Math.random() * 9000);
+        const candidate = `${prefix}-${num}`;
+        const q = query(collection(db, "accessCodes"), where("code", "==", candidate));
+        const snap = await getDocs(q);
+        if (snap.empty) return candidate;
+      }
+      return `${prefix}-${Date.now().toString().slice(-4)}`;
+    }
+
     document.getElementById("regBtn").addEventListener("click", async () => {
       regErr.textContent = "";
       regOk.textContent = "";
@@ -143,10 +154,9 @@
       const fatherName = document.getElementById("regFather").value.trim();
       const age = document.getElementById("regAge").value.trim();
       const phone = document.getElementById("regPhone").value.trim();
-      const code = document.getElementById("regCode").value.trim().toUpperCase();
       const teacherKey = regTeacherKey.value.trim();
 
-      if (!firstName || !lastName || !fatherName || !age || !phone || !code) {
+      if (!firstName || !lastName || !fatherName || !age || !phone) {
         regErr.textContent = "Bütün xanaları doldur.";
         return;
       }
@@ -157,14 +167,9 @@
       }
 
       try {
-        const q = query(collection(db, "accessCodes"), where("code", "==", code));
-        const snap = await getDocs(q);
-        if (!snap.empty) {
-          regErr.textContent = "Bu kod artıq istifadə olunur. Başqa kod yaz.";
-          return;
-        }
-
+        const code = await generateUniqueCode(role);
         const fullName = `${firstName} ${lastName}`;
+
         await addDoc(collection(db, "accessCodes"), {
           code,
           firstName,
@@ -178,7 +183,7 @@
           createdAt: Date.now()
         });
 
-        regOk.textContent = `Qeydiyyat tamamlandı (${role === "teacher" ? "Müəllim" : "Şagird"}). Kodun: ${code}. İndi Giriş bölməsindən daxil ol.`;
+        regOk.textContent = `Qeydiyyat tamamlandı! Sənin kodun: ${code} (Giriş xanasına yazıldı).`;
         codeInput.value = code;
       } catch (e) {
         regErr.textContent = "Qeydiyyat alınmadı (Firestore icazələrini yoxla).";
