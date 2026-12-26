@@ -7,7 +7,7 @@
   <style>
     body { font-family: sans-serif; max-width: 720px; margin: 24px auto; padding: 0 16px; background: #f4f6f8; }
     .card { background: #fff; padding: 20px; border-radius: 12px; margin-bottom: 12px; box-shadow: 0 4px 14px rgba(0,0,0,0.06); }
-    input, textarea, button { width: 100%; padding: 10px; margin-top: 8px; border-radius: 8px; border: 1px solid #cbd5e1; box-sizing: border-box; }
+    input, select, textarea, button { width: 100%; padding: 10px; margin-top: 8px; border-radius: 8px; border: 1px solid #cbd5e1; box-sizing: border-box; }
     button { background: #0f5132; color: #fff; border: 0; font-weight: 600; cursor: pointer; }
     button.secondary { background: #334155; }
     .row { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
@@ -36,12 +36,17 @@
 
     <div id="regBox" class="hidden">
       <h3>Yeni qeydiyyat</h3>
+      <select id="regRole">
+        <option value="student">Şagird</option>
+        <option value="teacher">Müəllim</option>
+      </select>
       <input id="regName" type="text" placeholder="Ad" />
       <input id="regSurname" type="text" placeholder="Soyad" />
       <input id="regFather" type="text" placeholder="Ata adı" />
       <input id="regAge" type="number" placeholder="Yaş" min="5" max="99" />
       <input id="regPhone" type="tel" placeholder="Nömrəsi (məs: +994501234567)" />
-      <input id="regCode" type="text" placeholder="Giriş kodu (məs: MZA-05)" />
+      <input id="regCode" type="text" placeholder="Giriş kodu (məs: MZA-05 və ya TCH-02)" />
+      <input id="regTeacherKey" type="password" class="hidden" placeholder="Müəllim təsdiq kodu" />
       <button id="regBtn" type="button">Qeydiyyatı tamamla</button>
       <div id="regErr"></div>
       <div id="regOk"></div>
@@ -63,202 +68,4 @@
         <h3>Tapşırıqlar</h3>
         <ul id="tasksList"></ul>
         <input id="subTitle" placeholder="Tapşırıq başlığı" />
-        <textarea id="subText" rows="3" placeholder="Cavabını yaz..."></textarea>
-        <button id="sendSubBtn" type="button">Cavab göndər</button>
-        <p id="subStatus"></p>
-      </div>
-      <div class="card"><h3>Mesajlar</h3><ul id="msgsList"></ul></div>
-    </div>
-
-    <div id="teacherPanel" class="hidden">
-      <div class="card">
-        <h3>Yeni tapşırıq</h3>
-        <input id="newTaskTitle" placeholder="Tapşırıq adı" />
-        <button id="addTaskBtn" type="button">Əlavə et</button>
-        <p id="teacherStatus"></p>
-      </div>
-    </div>
-  </div>
-
-  <script type="module">
-    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-    import { getFirestore, collection, query, where, getDocs, addDoc } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-
-    const firebaseConfig = {
-      authDomain: "mehdi-z.firebaseapp.com",
-      projectId: "mehdi-z",
-      storageBucket: "mehdi-z.firebasestorage.app",
-      messagingSenderId: "59251691878",
-      appId: "1:59251691878:web:4e7597f22d63e52e65b8a7",
-      measurementId: "G-BSRW1EZS6M"
-    };
-
-    const app = initializeApp(firebaseConfig);
-    const db = getFirestore(app);
-
-    const loginView = document.getElementById("loginView");
-    const appView = document.getElementById("appView");
-    const loginBox = document.getElementById("loginBox");
-    const regBox = document.getElementById("regBox");
-    const showLoginTab = document.getElementById("showLoginTab");
-    const showRegTab = document.getElementById("showRegTab");
-    const codeInput = document.getElementById("codeInput");
-    const loginBtn = document.getElementById("loginBtn");
-    const logoutBtn = document.getElementById("logoutBtn");
-    const errEl = document.getElementById("err");
-    const regErr = document.getElementById("regErr");
-    const regOk = document.getElementById("regOk");
-    let currentUser = null;
-
-    showLoginTab.addEventListener("click", () => {
-      loginBox.classList.remove("hidden");
-      regBox.classList.add("hidden");
-    });
-
-    showRegTab.addEventListener("click", () => {
-      regBox.classList.remove("hidden");
-      loginBox.classList.add("hidden");
-    });
-
-    document.getElementById("regBtn").addEventListener("click", async () => {
-      regErr.textContent = "";
-      regOk.textContent = "";
-
-      const firstName = document.getElementById("regName").value.trim();
-      const lastName = document.getElementById("regSurname").value.trim();
-      const fatherName = document.getElementById("regFather").value.trim();
-      const age = document.getElementById("regAge").value.trim();
-      const phone = document.getElementById("regPhone").value.trim();
-      const code = document.getElementById("regCode").value.trim().toUpperCase();
-
-      if (!firstName || !lastName || !fatherName || !age || !phone || !code) {
-        regErr.textContent = "Bütün xanaları doldur.";
-        return;
-      }
-
-      try {
-        const q = query(collection(db, "accessCodes"), where("code", "==", code));
-        const snap = await getDocs(q);
-        if (!snap.empty) {
-          regErr.textContent = "Bu kod artıq istifadə olunur. Başqa kod yaz.";
-          return;
-        }
-
-        const fullName = `${firstName} ${lastName}`;
-        await addDoc(collection(db, "accessCodes"), {
-          code,
-          firstName,
-          lastName,
-          fatherName,
-          age: Number(age),
-          phone,
-          fullName,
-          role: "student",
-          active: true,
-          createdAt: Date.now()
-        });
-
-        regOk.textContent = `Qeydiyyat tamamlandı! Kodun: ${code}. İndi Giriş bölməsindən daxil ol.`;
-        codeInput.value = code;
-      } catch (e) {
-        regErr.textContent = "Qeydiyyat alınmadı (Firestore icazələrini yoxla).";
-      }
-    });
-
-    async function fillList(colName, elId, formatter) {
-      const ul = document.getElementById(elId);
-      ul.innerHTML = "";
-      try {
-        const snap = await getDocs(collection(db, colName));
-        snap.forEach((doc) => {
-          const li = document.createElement("li");
-          li.textContent = formatter(doc.data());
-          ul.appendChild(li);
-        });
-      } catch (_) {}
-    }
-
-    async function openDashboard(user) {
-      currentUser = user;
-      loginView.classList.add("hidden");
-      appView.classList.remove("hidden");
-
-      const displayName = user.fullName || [user.firstName, user.lastName].filter(Boolean).join(" ") || user.name || user.code;
-      document.getElementById("welcome").textContent = "Xoş gəldin, " + displayName;
-
-      const isTeacher = user.role === "teacher";
-      document.getElementById("roleLabel").textContent = isTeacher ? "Müəllim paneli" : "Şagird paneli";
-      document.getElementById("studentPanel").classList.toggle("hidden", isTeacher);
-      document.getElementById("teacherPanel").classList.toggle("hidden", !isTeacher);
-
-      if (!isTeacher) {
-        await fillList("Classes", "classesList", (d) => d.level ? `${d.title || d.name || "Sinif"} (${d.level})` : (d.title || d.name || JSON.stringify(d)));
-        await fillList("assignments", "tasksList", (d) => d.title || JSON.stringify(d));
-        await fillList("messages", "msgsList", (d) => d.text || JSON.stringify(d));
-      }
-    }
-
-    loginBtn.addEventListener("click", async () => {
-      const code = codeInput.value.trim().toUpperCase();
-      errEl.textContent = "";
-      if (!code) {
-        errEl.textContent = "Kod daxil et.";
-        return;
-      }
-      try {
-        const q = query(collection(db, "accessCodes"), where("code", "==", code));
-        const snap = await getDocs(q);
-        if (!snap.empty) {
-          const data = snap.docs[0].data();
-          if (data.active === false) {
-            errEl.textContent = "Bu kod aktiv deyil.";
-            return;
-          }
-          await openDashboard({ code, ...data });
-          return;
-        }
-      } catch (_) {}
-      errEl.textContent = "Kod tapılmadı.";
-    });
-
-    logoutBtn.addEventListener("click", () => {
-      currentUser = null;
-      codeInput.value = "";
-      appView.classList.add("hidden");
-      loginView.classList.remove("hidden");
-    });
-
-    document.getElementById("sendSubBtn").addEventListener("click", async () => {
-      const title = document.getElementById("subTitle").value.trim();
-      const text = document.getElementById("subText").value.trim();
-      const status = document.getElementById("subStatus");
-      if (!text) return;
-      try {
-        await addDoc(collection(db, "submissions"), {
-          code: currentUser?.code || "MZA-01",
-          title,
-          text,
-          createdAt: Date.now()
-        });
-        status.textContent = "Cavab göndərildi.";
-        document.getElementById("subText").value = "";
-      } catch (e) {
-        status.textContent = "Göndərilmədi (Firebase icazələrini yoxla).";
-      }
-    });
-
-    document.getElementById("addTaskBtn").addEventListener("click", async () => {
-      const title = document.getElementById("newTaskTitle").value.trim();
-      const status = document.getElementById("teacherStatus");
-      if (!title) return;
-      try {
-        await addDoc(collection(db, "assignments"), { title, createdAt: Date.now() });
-        status.textContent = "Tapşırıq əlavə edildi.";
-        document.getElementById("newTaskTitle").value = "";
-      } catch (e) {
-        status.textContent = "Əlavə edilmədi (Firebase icazələrini yoxla).";
-      }
-    });
-  </script>
-</body>
-</html>
+        <textarea id="subText
