@@ -6,28 +6,52 @@
   <title>Mehdi Zuhur Academy</title>
   <style>
     body { font-family: sans-serif; max-width: 720px; margin: 24px auto; padding: 0 16px; background: #f4f6f8; }
-    .card { background: #fff; padding: 20px; border-radius: 12px; margin-bottom: 12px; box-shadow: 0 4px 14px rgba(0,0,0,0.07); }
+    .card { background: #fff; padding: 20px; border-radius: 12px; margin-bottom: 12px; box-shadow: 0 4px 14px rgba(0,0,0,0.06); }
     input, textarea, button { width: 100%; padding: 10px; margin-top: 8px; border-radius: 8px; border: 1px solid #cbd5e1; box-sizing: border-box; }
     button { background: #0f5132; color: #fff; border: 0; font-weight: 600; cursor: pointer; }
+    button.secondary { background: #334155; }
     .row { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
     .row button { width: auto; padding: 8px 14px; }
+    .tabs { display: flex; gap: 8px; margin-bottom: 12px; }
+    .tabs button { margin-top: 0; }
     .hidden { display: none; }
-    #err { color: #b02a37; min-height: 20px; margin-top: 8px; }
+    #err, #regErr { color: #b02a37; min-height: 20px; margin-top: 8px; }
+    #regOk { color: #0f5132; font-weight: 600; min-height: 20px; margin-top: 8px; }
   </style>
 </head>
 <body>
   <div id="loginView" class="card">
     <h2>Mehdi Zuhur Academy</h2>
-    <p>Kodunu yaz (məs: MZA-01 və ya TCH-01):</p>
-    <input id="codeInput" type="text" placeholder="Kod" autocomplete="off" />
-    <button id="loginBtn" type="button">Daxil ol</button>
-    <div id="err"></div>
+    <div class="tabs">
+      <button id="showLoginTab" type="button">Giriş</button>
+      <button id="showRegTab" type="button" class="secondary">Qeydiyyat</button>
+    </div>
+
+    <div id="loginBox">
+      <p>Kodunu yaz (məs: MZA-01 və ya TCH-01):</p>
+      <input id="codeInput" type="text" placeholder="Kod" autocomplete="off" />
+      <button id="loginBtn" type="button">Daxil ol</button>
+      <div id="err"></div>
+    </div>
+
+    <div id="regBox" class="hidden">
+      <h3>Yeni qeydiyyat</h3>
+      <input id="regName" type="text" placeholder="Ad" />
+      <input id="regSurname" type="text" placeholder="Soyad" />
+      <input id="regFather" type="text" placeholder="Ata adı" />
+      <input id="regAge" type="number" placeholder="Yaş" min="5" max="99" />
+      <input id="regPhone" type="tel" placeholder="Nömrəsi (məs: +994501234567)" />
+      <input id="regCode" type="text" placeholder="Giriş kodu (məs: MZA-05)" />
+      <button id="regBtn" type="button">Qeydiyyatı tamamla</button>
+      <div id="regErr"></div>
+      <div id="regOk"></div>
+    </div>
   </div>
 
   <div id="appView" class="card hidden">
     <div class="row">
       <div>
-        <h2 id="welcome">Xoş gəldin</h2>
+        <h2 id="welcome" style="margin:0;">Xoş gəldin</h2>
         <small id="roleLabel"></small>
       </div>
       <button id="logoutBtn" type="button">Çıxış</button>
@@ -74,35 +98,93 @@
 
     const loginView = document.getElementById("loginView");
     const appView = document.getElementById("appView");
+    const loginBox = document.getElementById("loginBox");
+    const regBox = document.getElementById("regBox");
+    const showLoginTab = document.getElementById("showLoginTab");
+    const showRegTab = document.getElementById("showRegTab");
     const codeInput = document.getElementById("codeInput");
     const loginBtn = document.getElementById("loginBtn");
     const logoutBtn = document.getElementById("logoutBtn");
     const errEl = document.getElementById("err");
-
+    const regErr = document.getElementById("regErr");
+    const regOk = document.getElementById("regOk");
     let currentUser = null;
 
-    async function fillList(colName, elId, fmt) {
-      const el = document.getElementById(elId);
-      el.innerHTML = "";
+    showLoginTab.addEventListener("click", () => {
+      loginBox.classList.remove("hidden");
+      regBox.classList.add("hidden");
+    });
+
+    showRegTab.addEventListener("click", () => {
+      regBox.classList.remove("hidden");
+      loginBox.classList.add("hidden");
+    });
+
+    document.getElementById("regBtn").addEventListener("click", async () => {
+      regErr.textContent = "";
+      regOk.textContent = "";
+
+      const firstName = document.getElementById("regName").value.trim();
+      const lastName = document.getElementById("regSurname").value.trim();
+      const fatherName = document.getElementById("regFather").value.trim();
+      const age = document.getElementById("regAge").value.trim();
+      const phone = document.getElementById("regPhone").value.trim();
+      const code = document.getElementById("regCode").value.trim().toUpperCase();
+
+      if (!firstName || !lastName || !fatherName || !age || !phone || !code) {
+        regErr.textContent = "Bütün xanaları doldur.";
+        return;
+      }
+
+      try {
+        const q = query(collection(db, "accessCodes"), where("code", "==", code));
+        const snap = await getDocs(q);
+        if (!snap.empty) {
+          regErr.textContent = "Bu kod artıq istifadə olunur. Başqa kod yaz.";
+          return;
+        }
+
+        const fullName = `${firstName} ${lastName}`;
+        await addDoc(collection(db, "accessCodes"), {
+          code,
+          firstName,
+          lastName,
+          fatherName,
+          age: Number(age),
+          phone,
+          fullName,
+          role: "student",
+          active: true,
+          createdAt: Date.now()
+        });
+
+        regOk.textContent = `Qeydiyyat tamamlandı! Kodun: ${code}. İndi Giriş bölməsindən daxil ol.`;
+        codeInput.value = code;
+      } catch (e) {
+        regErr.textContent = "Qeydiyyat alınmadı (Firestore icazələrini yoxla).";
+      }
+    });
+
+    async function fillList(colName, elId, formatter) {
+      const ul = document.getElementById(elId);
+      ul.innerHTML = "";
       try {
         const snap = await getDocs(collection(db, colName));
-        snap.forEach((d) => {
+        snap.forEach((doc) => {
           const li = document.createElement("li");
-          li.textContent = fmt(d.data());
-          el.appendChild(li);
+          li.textContent = formatter(doc.data());
+          ul.appendChild(li);
         });
-      } catch (e) {
-        const li = document.createElement("li");
-        li.textContent = "Məlumat yüklənmədi";
-        el.appendChild(li);
-      }
+      } catch (_) {}
     }
 
     async function openDashboard(user) {
       currentUser = user;
       loginView.classList.add("hidden");
       appView.classList.remove("hidden");
-      document.getElementById("welcome").textContent = "Xoş gəldin, " + (user.fullName || user.name || user.code);
+
+      const displayName = user.fullName || [user.firstName, user.lastName].filter(Boolean).join(" ") || user.name || user.code;
+      document.getElementById("welcome").textContent = "Xoş gəldin, " + displayName;
 
       const isTeacher = user.role === "teacher";
       document.getElementById("roleLabel").textContent = isTeacher ? "Müəllim paneli" : "Şagird paneli";
@@ -110,9 +192,7 @@
       document.getElementById("teacherPanel").classList.toggle("hidden", !isTeacher);
 
       if (!isTeacher) {
-        await fillList("Classes", "classesList", (d) =>
-          d.level ? `${d.title || d.name || "Sinif"} (${d.level})` : (d.title || d.name || JSON.stringify(d))
-        );
+        await fillList("Classes", "classesList", (d) => d.level ? `${d.title || d.name || "Sinif"} (${d.level})` : (d.title || d.name || JSON.stringify(d)));
         await fillList("assignments", "tasksList", (d) => d.title || JSON.stringify(d));
         await fillList("messages", "msgsList", (d) => d.text || JSON.stringify(d));
       }
@@ -125,7 +205,6 @@
         errEl.textContent = "Kod daxil et.";
         return;
       }
-
       try {
         const q = query(collection(db, "accessCodes"), where("code", "==", code));
         const snap = await getDocs(q);
@@ -139,7 +218,6 @@
           return;
         }
       } catch (_) {}
-
       errEl.textContent = "Kod tapılmadı.";
     });
 
