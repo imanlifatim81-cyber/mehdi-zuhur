@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Mehdi Zuhur Academy</title>
   <style>
-    body { font-family: sans-serif; max-width: 820px; margin: 24px auto; padding: 0 16px; background: #f4f6f8; }
+    body { font-family: sans-serif; max-width: 860px; margin: 24px auto; padding: 0 16px; background: #f4f6f8; }
     .card { background: #fff; padding: 20px; border-radius: 12px; margin-bottom: 12px; box-shadow: 0 4px 14px rgba(0,0,0,0.06); }
     .codes-bar { background: #ecfdf5; border: 1px solid #a7f3d0; padding: 12px 16px; border-radius: 12px; margin-bottom: 12px; }
     .codes-bar h4 { margin: 0 0 8px 0; color: #065f46; font-size: 14px; }
@@ -24,6 +24,8 @@
     .tabs button { margin-top: 0; }
     .hidden { display: none; }
     .item { border: 1px solid #e2e8f0; border-radius: 10px; padding: 12px; margin-top: 8px; background: #f8fafc; }
+    .course-grid { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+    .course-pill { background: #f0fdf4; border: 1px solid #86efac; color: #14532d; padding: 6px 12px; border-radius: 999px; font-size: 13px; font-weight: 600; }
     .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 700; }
     .badge-ok { background: #dcfce7; color: #166534; }
     .badge-bad { background: #fee2e2; color: #991b1b; }
@@ -122,12 +124,22 @@
       <div id="profileBox"></div>
     </div>
 
+    <div class="card">
+      <h3>Dərslər və proqram</h3>
+      <div id="subjectsGrid" class="course-grid"></div>
+    </div>
+
+    <div class="card">
+      <h3>Məclislər və dini əlamətdar günlər</h3>
+      <div id="eventsList">Yüklənir...</div>
+    </div>
+
     <div id="studentPanel" class="hidden">
-      <div class="card"><h3>Siniflər</h3><div id="classesList"></div></div>
       <div class="card"><h3>Dərs PDF-ləri və materiallar</h3><div id="studentMaterialsList"></div></div>
       <div class="card">
         <h3>Tapşırıqlar və cavab göndərmək</h3>
         <div id="tasksList"></div>
+        <select id="subSubject"></select>
         <input id="subTitle" placeholder="Tapşırıq başlığı" />
         <textarea id="subText" rows="3" placeholder="Cavabını yaz..."></textarea>
         <button id="sendSubBtn" type="button">Cavab göndər</button>
@@ -146,7 +158,17 @@
       </div>
 
       <div class="card">
+        <h3>Yeni məclis / dini əlamətdar gün elan et</h3>
+        <input id="eventTitle" placeholder="Məclisin adı (məs: Mövlud məclisi)" />
+        <input id="eventDate" type="text" placeholder="Tarix və vaxt (məs: 15 Şəban, 19:00)" />
+        <input id="eventLink" type="url" placeholder="Zoom / Meet / Yayım linki (https://... - vacib deyil)" />
+        <button id="addEventBtn" type="button">Məclisi əlavə et</button>
+        <p id="eventStatus"></p>
+      </div>
+
+      <div class="card">
         <h3>Yeni tapşırıq</h3>
+        <select id="newTaskSubject"></select>
         <input id="newTaskTitle" placeholder="Tapşırıq adı" />
         <button id="addTaskBtn" type="button">Əlavə et</button>
         <p id="teacherStatus"></p>
@@ -154,6 +176,7 @@
 
       <div class="card">
         <h3>Dərs PDF-i / material əlavə et</h3>
+        <select id="matSubject"></select>
         <input id="matTitle" placeholder="Dərsin adı (məs: 1-ci dərs PDF)" />
         <input id="matUrl" type="url" placeholder="PDF / Google Drive linki (https://...)" />
         <button id="addMatBtn" type="button">Materialı paylaş</button>
@@ -182,6 +205,18 @@
       appId: "1:59251691878:web:4e7597f22d63e52e65b8a7",
       measurementId: "G-BSRW1EZS6M"
     };
+
+    const SUBJECTS = [
+      "Əxlaq",
+      "Quran",
+      "Tövhid",
+      "14 məsumun həyatı",
+      "Qurandakı 25 peyğəmbərin həyatı",
+      "Məad",
+      "Məhdəviyyat",
+      "Əqaid",
+      "İslamda əqidə əsasları"
+    ];
 
     const TEACHER_KEY = "TCH-SECRET";
 
@@ -216,10 +251,24 @@
     const chatStatus = document.getElementById("chatStatus");
     const studentsListBox = document.getElementById("studentsListBox");
     const studentsCountEl = document.getElementById("studentsCount");
+    const eventsListEl = document.getElementById("eventsList");
 
     let currentUser = null;
     let unsubscribeChat = null;
     let unsubscribeStudents = null;
+    let unsubscribeEvents = null;
+
+    function initSubjectsUI() {
+      const grid = document.getElementById("subjectsGrid");
+      grid.innerHTML = SUBJECTS.map((s) => `<span class="course-pill">${escapeHtml(s)}</span>`).join("");
+
+      const selects = ["subSubject", "newTaskSubject", "matSubject"];
+      selects.forEach((id) => {
+        const sel = document.getElementById(id);
+        if (!sel) return;
+        sel.innerHTML = SUBJECTS.map((s) => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join("");
+      });
+    }
 
     function normalizePhone(p) {
       return p.replace(/\s+/g, "").trim();
@@ -243,6 +292,35 @@
       return d.toLocaleTimeString("az-AZ", { hour: "2-digit", minute: "2-digit" });
     }
 
+    function startEventsListener() {
+      if (unsubscribeEvents) {
+        unsubscribeEvents();
+        unsubscribeEvents = null;
+      }
+      const q = query(collection(db, "events"), orderBy("createdAt", "desc"), limit(30));
+      unsubscribeEvents = onSnapshot(q, (snap) => {
+        eventsListEl.innerHTML = "";
+        if (snap.empty) {
+          eventsListEl.innerHTML = `<div class="item">Hələ dini məclis elanı yoxdur.</div>`;
+          return;
+        }
+        snap.forEach((docSnap) => {
+          const ev = docSnap.data();
+          const url = safeUrl(ev.link);
+          const div = document.createElement("div");
+          div.className = "item";
+          div.innerHTML = `
+            <strong>${escapeHtml(ev.title || "Məclis")}</strong>
+            ${ev.date ? `<div style="font-size:13px;color:#475569;margin-top:2px;">Vaxt: ${escapeHtml(ev.date)}</div>` : ""}
+            ${url ? `<div style="margin-top:4px;"><a href="${escapeHtml(url)}" target="_blank" rel="noopener">Məclis linkini aç</a></div>` : ""}
+          `;
+          eventsListEl.appendChild(div);
+        });
+      }, () => {
+        eventsListEl.innerHTML = `<div class="item">Məclislər yüklənmədi.</div>`;
+      });
+    }
+
     function startStudentsListener() {
       if (unsubscribeStudents) {
         unsubscribeStudents();
@@ -253,7 +331,7 @@
         const students = [];
         snap.forEach((d) => {
           const u = d.data();
-          if (u.active !== false) students.push(u);
+          if (u.active !== false) students.push({ id: d.id, ...u });
         });
         students.sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
 
@@ -267,17 +345,27 @@
 
         students.forEach((s, idx) => {
           const name = s.fullName || [s.firstName, s.lastName].filter(Boolean).join(" ") || s.code;
+          const paid = Boolean(s.paid);
           const div = document.createElement("div");
           div.className = "item";
           div.innerHTML = `
             <div class="row">
               <strong>${idx + 1}. ${escapeHtml(name)}</strong>
-              <span class="badge badge-ok">${escapeHtml(s.code || "-")}</span>
+              <div class="inline-btns" style="margin-top:0;">
+                <span class="badge badge-ok">${escapeHtml(s.code || "-")}</span>
+                <span class="badge ${paid ? "badge-ok" : "badge-wait"}">${paid ? "Ödəniş təsdiqləndi" : "Ödəniş gözlənilir"}</span>
+              </div>
             </div>
             <div style="margin-top:4px;font-size:13px;color:#334155;">
               Ata adı: ${escapeHtml(s.fatherName || "-")} · Yaş: ${escapeHtml(s.age || "-")} · Tel: ${escapeHtml(s.phone || "-")}
             </div>
+            <div class="inline-btns">
+              <button type="button" class="${paid ? "outline" : "ok"} btn-paid">${paid ? "Ödənişi ləğv et" : "Ödəniş təsdiqləndi"}</button>
+            </div>
           `;
+          div.querySelector(".btn-paid").addEventListener("click", async () => {
+            await updateDoc(doc(db, "accessCodes", s.id), { paid: !paid });
+          });
           studentsListBox.appendChild(div);
         });
       }, () => {
@@ -441,6 +529,7 @@
           phone,
           fullName,
           role,
+          paid: false,
           active: true,
           createdAt: Date.now()
         });
@@ -496,23 +585,11 @@
         <div><strong>Rol:</strong> ${user.role === "teacher" ? "Müəllim" : "Şagird"}</div>
         <div><strong>Telefon:</strong> ${escapeHtml(user.phone || "-")}</div>
         <div><strong>Yaş:</strong> ${escapeHtml(user.age || "-")}</div>
+        ${user.role !== "teacher" ? `<div><strong>Ödəniş statusu:</strong> ${user.paid ? "Təsdiqlənib" : "Gözlənilir"}</div>` : ""}
       `;
     }
 
     async function loadStudentData(user) {
-      const classesEl = document.getElementById("classesList");
-      classesEl.innerHTML = "";
-      try {
-        const snap = await getDocs(collection(db, "Classes"));
-        snap.forEach((d) => {
-          const data = d.data();
-          const div = document.createElement("div");
-          div.className = "item";
-          div.textContent = data.level ? `${data.title || data.name || "Sinif"} (${data.level})` : (data.title || data.name || JSON.stringify(data));
-          classesEl.appendChild(div);
-        });
-      } catch (_) {}
-
       const matEl = document.getElementById("studentMaterialsList");
       matEl.innerHTML = "";
       try {
@@ -525,7 +602,7 @@
           const url = safeUrl(m.url);
           const div = document.createElement("div");
           div.className = "item";
-          div.innerHTML = `<strong>${escapeHtml(m.title || "Dərs PDF")}</strong>` +
+          div.innerHTML = `<strong>${escapeHtml(m.subject ? m.subject + " — " : "")}${escapeHtml(m.title || "Dərs PDF")}</strong>` +
             (url ? `<br><a href="${escapeHtml(url)}" target="_blank" rel="noopener">PDF-i aç / yüklə</a>` : "");
           matEl.appendChild(div);
         });
@@ -542,7 +619,7 @@
         docs.forEach((t) => {
           const div = document.createElement("div");
           div.className = "item";
-          div.textContent = t.title || JSON.stringify(t);
+          div.textContent = (t.subject ? `[${t.subject}] ` : "") + (t.title || JSON.stringify(t));
           tasksEl.appendChild(div);
         });
       } catch (_) {}
@@ -564,7 +641,7 @@
           div.className = "item";
           div.innerHTML = `
             <div class="row">
-              <strong>${escapeHtml(s.title || "Tapşırıq cavabı")}</strong>
+              <strong>${escapeHtml(s.subject ? s.subject + " — " : "")}${escapeHtml(s.title || "Tapşırıq cavabı")}</strong>
               <span class="badge ${badgeClass}">${statusText}</span>
             </div>
             <div style="margin-top:6px;">${escapeHtml(s.text || "")}</div>
@@ -589,7 +666,8 @@
           const url = safeUrl(m.url);
           const div = document.createElement("div");
           div.className = "item";
-          div.innerHTML = `<strong>${escapeHtml(m.title)}</strong>` + (url ? ` — <a href="${escapeHtml(url)}" target="_blank" rel="noopener">Aç</a>` : "");
+          div.innerHTML = `<strong>${escapeHtml(m.subject ? m.subject + " — " : "")}${escapeHtml(m.title)}</strong>` +
+            (url ? ` — <a href="${escapeHtml(url)}" target="_blank" rel="noopener">Aç</a>` : "");
           matEl.appendChild(div);
         });
       } catch (_) {}
@@ -615,7 +693,7 @@
               <strong>${escapeHtml(s.studentName || s.code)} (${escapeHtml(s.code)})</strong>
               <span class="badge ${badgeClass}">${statusText}</span>
             </div>
-            <div style="margin-top:4px;"><strong>Başlıq:</strong> ${escapeHtml(s.title || "-")}</div>
+            <div style="margin-top:4px;"><strong>Fənn / Başlıq:</strong> ${escapeHtml(s.subject || "-")} — ${escapeHtml(s.title || "-")}</div>
             <div style="margin-top:4px;">${escapeHtml(s.text || "")}</div>
             <input type="text" class="fb-input" placeholder="Qeyd yaz (məs: 2-ci bənd səhvdir)" value="${escapeHtml(s.feedback || "")}" />
             <div class="inline-btns">
@@ -660,7 +738,9 @@
       document.getElementById("studentPanel").classList.toggle("hidden", isTeacher);
       document.getElementById("teacherPanel").classList.toggle("hidden", !isTeacher);
 
+      initSubjectsUI();
       renderProfile(user);
+      startEventsListener();
       startGroupChat(user);
 
       if (isTeacher) {
@@ -694,14 +774,9 @@
     });
 
     logoutBtn.addEventListener("click", () => {
-      if (unsubscribeChat) {
-        unsubscribeChat();
-        unsubscribeChat = null;
-      }
-      if (unsubscribeStudents) {
-        unsubscribeStudents();
-        unsubscribeStudents = null;
-      }
+      if (unsubscribeChat) { unsubscribeChat(); unsubscribeChat = null; }
+      if (unsubscribeStudents) { unsubscribeStudents(); unsubscribeStudents = null; }
+      if (unsubscribeEvents) { unsubscribeEvents(); unsubscribeEvents = null; }
       currentUser = null;
       codeInput.value = "";
       appView.classList.add("hidden");
@@ -709,7 +784,34 @@
       renderTopCodes();
     });
 
+    document.getElementById("addEventBtn").addEventListener("click", async () => {
+      const title = document.getElementById("eventTitle").value.trim();
+      const date = document.getElementById("eventDate").value.trim();
+      const link = safeUrl(document.getElementById("eventLink").value);
+      const status = document.getElementById("eventStatus");
+      if (!title) {
+        status.textContent = "Məclisin adını yaz.";
+        return;
+      }
+      try {
+        await addDoc(collection(db, "events"), {
+          title,
+          date,
+          link,
+          createdBy: currentUser?.code || "",
+          createdAt: Date.now()
+        });
+        status.textContent = "Məclis əlavə edildi.";
+        document.getElementById("eventTitle").value = "";
+        document.getElementById("eventDate").value = "";
+        document.getElementById("eventLink").value = "";
+      } catch (_) {
+        status.textContent = "Əlavə edilmədi (Firestore icazələrini yoxla).";
+      }
+    });
+
     document.getElementById("sendSubBtn").addEventListener("click", async () => {
+      const subject = document.getElementById("subSubject").value;
       const title = document.getElementById("subTitle").value.trim();
       const text = document.getElementById("subText").value.trim();
       const status = document.getElementById("subStatus");
@@ -718,6 +820,7 @@
         await addDoc(collection(db, "submissions"), {
           code: currentUser?.code || "",
           studentName: currentUser?.fullName || currentUser?.code || "",
+          subject,
           title,
           text,
           status: "pending",
@@ -734,11 +837,12 @@
     });
 
     document.getElementById("addTaskBtn").addEventListener("click", async () => {
+      const subject = document.getElementById("newTaskSubject").value;
       const title = document.getElementById("newTaskTitle").value.trim();
       const status = document.getElementById("teacherStatus");
       if (!title) return;
       try {
-        await addDoc(collection(db, "assignments"), { title, createdAt: Date.now() });
+        await addDoc(collection(db, "assignments"), { subject, title, createdAt: Date.now() });
         status.textContent = "Tapşırıq əlavə edildi.";
         document.getElementById("newTaskTitle").value = "";
       } catch (e) {
@@ -747,6 +851,7 @@
     });
 
     document.getElementById("addMatBtn").addEventListener("click", async () => {
+      const subject = document.getElementById("matSubject").value;
       const title = document.getElementById("matTitle").value.trim();
       const url = safeUrl(document.getElementById("matUrl").value);
       const status = document.getElementById("matStatus");
@@ -755,7 +860,7 @@
         return;
       }
       try {
-        await addDoc(collection(db, "materials"), { title, url, createdAt: Date.now() });
+        await addDoc(collection(db, "materials"), { subject, title, url, createdAt: Date.now() });
         status.textContent = "PDF / material paylaşıldı.";
         document.getElementById("matTitle").value = "";
         document.getElementById("matUrl").value = "";
