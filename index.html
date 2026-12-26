@@ -7,19 +7,30 @@
   <style>
     body { font-family: sans-serif; max-width: 720px; margin: 24px auto; padding: 0 16px; background: #f4f6f8; }
     .card { background: #fff; padding: 20px; border-radius: 12px; margin-bottom: 12px; box-shadow: 0 4px 14px rgba(0,0,0,0.06); }
+    .codes-bar { background: #ecfdf5; border: 1px solid #a7f3d0; padding: 12px 16px; border-radius: 12px; margin-bottom: 12px; }
+    .codes-bar h4 { margin: 0 0 8px 0; color: #065f46; font-size: 14px; }
+    .code-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+    .code-chip { background: #fff; border: 1px solid #6ee7b7; color: #064e3b; padding: 4px 10px; border-radius: 999px; font-size: 13px; font-weight: 600; }
     input, select, textarea, button { width: 100%; padding: 10px; margin-top: 8px; border-radius: 8px; border: 1px solid #cbd5e1; box-sizing: border-box; }
     button { background: #0f5132; color: #fff; border: 0; font-weight: 600; cursor: pointer; }
     button.secondary { background: #334155; }
+    button.outline { background: #fff; color: #0f5132; border: 1px solid #0f5132; }
     .row { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
     .row button { width: auto; padding: 8px 14px; }
     .tabs { display: flex; gap: 8px; margin-bottom: 12px; }
     .tabs button { margin-top: 0; }
     .hidden { display: none; }
-    #err, #regErr { color: #b02a37; min-height: 20px; margin-top: 8px; }
-    #regOk { color: #0f5132; font-weight: 700; min-height: 20px; margin-top: 8px; font-size: 16px; }
+    #err, #regErr, #forgotErr { color: #b02a37; min-height: 20px; margin-top: 8px; }
+    #regOk, #forgotOk { color: #0f5132; font-weight: 700; min-height: 20px; margin-top: 8px; font-size: 15px; }
+    .forgot-box { margin-top: 14px; padding-top: 12px; border-top: 1px solid #e2e8f0; }
   </style>
 </head>
 <body>
+  <div class="codes-bar">
+    <h4>Qeydiyyatlı kodlar</h4>
+    <div id="codesList" class="code-chips">Yüklənir...</div>
+  </div>
+
   <div id="loginView" class="card">
     <h2>Mehdi Zuhur Academy</h2>
     <div class="tabs">
@@ -32,6 +43,16 @@
       <input id="codeInput" type="text" placeholder="Kod" autocomplete="off" />
       <button id="loginBtn" type="button">Daxil ol</button>
       <div id="err"></div>
+
+      <div class="forgot-box">
+        <button id="forgotToggleBtn" type="button" class="outline">Kodumu unutdum (yeni kod al)</button>
+        <div id="forgotPanel" class="hidden">
+          <input id="forgotPhone" type="tel" placeholder="Qeydiyyatdakı telefon nömrəsi" />
+          <button id="forgotBtn" type="button" class="secondary">Yeni kod yarat</button>
+          <div id="forgotErr"></div>
+          <div id="forgotOk"></div>
+        </div>
+      </div>
     </div>
 
     <div id="regBox" class="hidden">
@@ -86,7 +107,7 @@
 
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-    import { getFirestore, collection, query, where, getDocs, addDoc } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+    import { getFirestore, collection, query, where, getDocs, addDoc, doc, updateDoc } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
     const firebaseConfig = {
       authDomain: "mehdi-z.firebaseapp.com",
@@ -102,6 +123,7 @@
     const app = initializeApp(firebaseConfig);
     const db = getFirestore(app);
 
+    const codesListEl = document.getElementById("codesList");
     const loginView = document.getElementById("loginView");
     const appView = document.getElementById("appView");
     const loginBox = document.getElementById("loginBox");
@@ -113,10 +135,51 @@
     const codeInput = document.getElementById("codeInput");
     const loginBtn = document.getElementById("loginBtn");
     const logoutBtn = document.getElementById("logoutBtn");
+    const forgotToggleBtn = document.getElementById("forgotToggleBtn");
+    const forgotPanel = document.getElementById("forgotPanel");
+    const forgotPhone = document.getElementById("forgotPhone");
+    const forgotBtn = document.getElementById("forgotBtn");
+    const forgotErr = document.getElementById("forgotErr");
+    const forgotOk = document.getElementById("forgotOk");
     const errEl = document.getElementById("err");
     const regErr = document.getElementById("regErr");
     const regOk = document.getElementById("regOk");
     let currentUser = null;
+
+    function normalizePhone(p) {
+      return p.replace(/\s+/g, "").trim();
+    }
+
+    async function renderTopCodes() {
+      codesListEl.innerHTML = "";
+      try {
+        const snap = await getDocs(collection(db, "accessCodes"));
+        const items = [];
+        snap.forEach((d) => {
+          const data = d.data();
+          if (data.active !== false && data.code) {
+            items.push(data);
+          }
+        });
+        items.sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+
+        if (!items.length) {
+          codesListEl.textContent = "Hələ kod yoxdur.";
+          return;
+        }
+
+        items.forEach((u) => {
+          const chip = document.createElement("span");
+          chip.className = "code-chip";
+          const roleText = u.role === "teacher" ? "Müəllim" : "Şagird";
+          const nameText = u.fullName || [u.firstName, u.lastName].filter(Boolean).join(" ") || "";
+          chip.textContent = `${u.code} — ${nameText ? nameText + " " : ""}(${roleText})`;
+          codesListEl.appendChild(chip);
+        });
+      } catch (_) {
+        codesListEl.textContent = "Kodlar yüklənmədi.";
+      }
+    }
 
     showLoginTab.addEventListener("click", () => {
       loginBox.classList.remove("hidden");
@@ -132,9 +195,15 @@
       regTeacherKey.classList.toggle("hidden", regRole.value !== "teacher");
     });
 
+    forgotToggleBtn.addEventListener("click", () => {
+      forgotPanel.classList.toggle("hidden");
+      forgotErr.textContent = "";
+      forgotOk.textContent = "";
+    });
+
     async function generateUniqueCode(role) {
       const prefix = role === "teacher" ? "TCH" : "MZA";
-      for (let i = 0; i < 15; i++) {
+      for (let i = 0; i < 20; i++) {
         const num = Math.floor(1000 + Math.random() * 9000);
         const candidate = `${prefix}-${num}`;
         const q = query(collection(db, "accessCodes"), where("code", "==", candidate));
@@ -153,7 +222,7 @@
       const lastName = document.getElementById("regSurname").value.trim();
       const fatherName = document.getElementById("regFather").value.trim();
       const age = document.getElementById("regAge").value.trim();
-      const phone = document.getElementById("regPhone").value.trim();
+      const phone = normalizePhone(document.getElementById("regPhone").value);
       const teacherKey = regTeacherKey.value.trim();
 
       if (!firstName || !lastName || !fatherName || !age || !phone) {
@@ -185,8 +254,44 @@
 
         regOk.textContent = `Qeydiyyat tamamlandı! Sənin kodun: ${code} (Giriş xanasına yazıldı).`;
         codeInput.value = code;
+        await renderTopCodes();
       } catch (e) {
         regErr.textContent = "Qeydiyyat alınmadı (Firestore icazələrini yoxla).";
+      }
+    });
+
+    forgotBtn.addEventListener("click", async () => {
+      forgotErr.textContent = "";
+      forgotOk.textContent = "";
+      const phone = normalizePhone(forgotPhone.value);
+
+      if (!phone) {
+        forgotErr.textContent = "Telefon nömrəsini yaz.";
+        return;
+      }
+
+      try {
+        const q = query(collection(db, "accessCodes"), where("phone", "==", phone));
+        const snap = await getDocs(q);
+        if (snap.empty) {
+          forgotErr.textContent = "Bu nömrə ilə istifadəçi tapılmadı.";
+          return;
+        }
+
+        const userDoc = snap.docs[0];
+        const userData = userDoc.data();
+        const newCode = await generateUniqueCode(userData.role || "student");
+
+        await updateDoc(doc(db, "accessCodes", userDoc.id), {
+          code: newCode,
+          codeUpdatedAt: Date.now()
+        });
+
+        codeInput.value = newCode;
+        forgotOk.textContent = `Yeni kodun yaradıldı: ${newCode} (Giriş xanasına yazıldı).`;
+        await renderTopCodes();
+      } catch (e) {
+        forgotErr.textContent = "Yeni kod yaradılmadı (Firestore icazələrini yoxla).";
       }
     });
 
@@ -195,9 +300,9 @@
       ul.innerHTML = "";
       try {
         const snap = await getDocs(collection(db, colName));
-        snap.forEach((doc) => {
+        snap.forEach((docSnap) => {
           const li = document.createElement("li");
-          li.textContent = formatter(doc.data());
+          li.textContent = formatter(docSnap.data());
           ul.appendChild(li);
         });
       } catch (_) {}
@@ -251,6 +356,7 @@
       codeInput.value = "";
       appView.classList.add("hidden");
       loginView.classList.remove("hidden");
+      renderTopCodes();
     });
 
     document.getElementById("sendSubBtn").addEventListener("click", async () => {
@@ -284,6 +390,8 @@
         status.textContent = "Əlavə edilmədi (Firebase icazələrini yoxla).";
       }
     });
+
+    renderTopCodes();
   </script>
 </body>
 </html>
