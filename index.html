@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="az">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mehdi Zuhur Academy</title>
+  <style>
+    body { font-family: sans-serif; max-width: 720px; margin: 24px auto; padding: 0 16px; background: #f4f6f8; }
+    .card { background: #fff; padding: 20px; border-radius: 12px; margin-bottom: 12px; box-shadow: 0 4px 14px rgba(0,0,0,0.07); }
+    input, textarea, button { width: 100%; padding: 10px; margin-top: 8px; border-radius: 8px; border: 1px solid #cbd5e1; box-sizing: border-box; }
+    button { background: #0f5132; color: #fff; border: 0; font-weight: 600; cursor: pointer; }
+    .row { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+    .row button { width: auto; padding: 8px 14px; }
+    .hidden { display: none; }
+    #err { color: #b02a37; min-height: 20px; margin-top: 8px; }
+  </style>
+</head>
+<body>
+  <div id="loginView" class="card">
+    <h2>Mehdi Zuhur Academy</h2>
+    <p>Kodunu yaz (məs: MZA-01 və ya TCH-01):</p>
+    <input id="codeInput" type="text" placeholder="Kod" autocomplete="off" />
+    <button id="loginBtn" type="button">Daxil ol</button>
+    <div id="err"></div>
+  </div>
+
+  <div id="appView" class="card hidden">
+    <div class="row">
+      <div>
+        <h2 id="welcome">Xoş gəldin</h2>
+        <small id="roleLabel"></small>
+      </div>
+      <button id="logoutBtn" type="button">Çıxış</button>
+    </div>
+
+    <div id="studentPanel" class="hidden">
+      <div class="card"><h3>Siniflər</h3><ul id="classesList"></ul></div>
+      <div class="card">
+        <h3>Tapşırıqlar</h3>
+        <ul id="tasksList"></ul>
+        <input id="subTitle
