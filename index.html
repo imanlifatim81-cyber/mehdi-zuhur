@@ -138,6 +138,14 @@
 
     <div id="teacherPanel" class="hidden">
       <div class="card">
+        <div class="row">
+          <h3 style="margin:0;">Şagirdlərin siyahısı</h3>
+          <span id="studentsCount" class="badge badge-wait">0 şagird</span>
+        </div>
+        <div id="studentsListBox">Hələ heç bir şagird qeydiyyatdan keçməyib.</div>
+      </div>
+
+      <div class="card">
         <h3>Yeni tapşırıq</h3>
         <input id="newTaskTitle" placeholder="Tapşırıq adı" />
         <button id="addTaskBtn" type="button">Əlavə et</button>
@@ -206,9 +214,12 @@
     const chatTextInput = document.getElementById("chatTextInput");
     const chatLinkInput = document.getElementById("chatLinkInput");
     const chatStatus = document.getElementById("chatStatus");
+    const studentsListBox = document.getElementById("studentsListBox");
+    const studentsCountEl = document.getElementById("studentsCount");
 
     let currentUser = null;
     let unsubscribeChat = null;
+    let unsubscribeStudents = null;
 
     function normalizePhone(p) {
       return p.replace(/\s+/g, "").trim();
@@ -230,6 +241,48 @@
       if (!ts) return "";
       const d = new Date(ts);
       return d.toLocaleTimeString("az-AZ", { hour: "2-digit", minute: "2-digit" });
+    }
+
+    function startStudentsListener() {
+      if (unsubscribeStudents) {
+        unsubscribeStudents();
+        unsubscribeStudents = null;
+      }
+      const q = query(collection(db, "accessCodes"), where("role", "==", "student"));
+      unsubscribeStudents = onSnapshot(q, (snap) => {
+        const students = [];
+        snap.forEach((d) => {
+          const u = d.data();
+          if (u.active !== false) students.push(u);
+        });
+        students.sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+
+        studentsCountEl.textContent = `${students.length} şagird`;
+        studentsListBox.innerHTML = "";
+
+        if (!students.length) {
+          studentsListBox.innerHTML = `<div class="item">Hələ heç bir şagird qeydiyyatdan keçməyib.</div>`;
+          return;
+        }
+
+        students.forEach((s, idx) => {
+          const name = s.fullName || [s.firstName, s.lastName].filter(Boolean).join(" ") || s.code;
+          const div = document.createElement("div");
+          div.className = "item";
+          div.innerHTML = `
+            <div class="row">
+              <strong>${idx + 1}. ${escapeHtml(name)}</strong>
+              <span class="badge badge-ok">${escapeHtml(s.code || "-")}</span>
+            </div>
+            <div style="margin-top:4px;font-size:13px;color:#334155;">
+              Ata adı: ${escapeHtml(s.fatherName || "-")} · Yaş: ${escapeHtml(s.age || "-")} · Tel: ${escapeHtml(s.phone || "-")}
+            </div>
+          `;
+          studentsListBox.appendChild(div);
+        });
+      }, () => {
+        studentsListBox.innerHTML = `<div class="item">Şagird siyahısı yüklənmədi.</div>`;
+      });
     }
 
     function startGroupChat(user) {
@@ -523,6 +576,8 @@
     }
 
     async function loadTeacherData() {
+      startStudentsListener();
+
       const matEl = document.getElementById("teacherMaterialsList");
       matEl.innerHTML = "";
       try {
@@ -642,6 +697,10 @@
       if (unsubscribeChat) {
         unsubscribeChat();
         unsubscribeChat = null;
+      }
+      if (unsubscribeStudents) {
+        unsubscribeStudents();
+        unsubscribeStudents = null;
       }
       currentUser = null;
       codeInput.value = "";
