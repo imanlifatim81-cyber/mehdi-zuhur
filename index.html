@@ -38,4 +38,149 @@
       <div class="card">
         <h3>Tapşırıqlar</h3>
         <ul id="tasksList"></ul>
-        <input id="subTitle
+        <input id="subTitle" placeholder="Tapşırıq başlığı" />
+        <textarea id="subText" rows="3" placeholder="Cavabını yaz..."></textarea>
+        <button id="sendSubBtn" type="button">Cavab göndər</button>
+        <p id="subStatus"></p>
+      </div>
+      <div class="card"><h3>Mesajlar</h3><ul id="msgsList"></ul></div>
+    </div>
+
+    <div id="teacherPanel" class="hidden">
+      <div class="card">
+        <h3>Yeni tapşırıq</h3>
+        <input id="newTaskTitle" placeholder="Tapşırıq adı" />
+        <button id="addTaskBtn" type="button">Əlavə et</button>
+        <p id="teacherStatus"></p>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import { getFirestore, collection, query, where, getDocs, addDoc } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+    const firebaseConfig = {
+      authDomain: "mehdi-z.firebaseapp.com",
+      projectId: "mehdi-z",
+      storageBucket: "mehdi-z.firebasestorage.app",
+      messagingSenderId: "59251691878",
+      appId: "1:59251691878:web:4e7597f22d63e52e65b8a7",
+      measurementId: "G-BSRW1EZS6M"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+
+    const loginView = document.getElementById("loginView");
+    const appView = document.getElementById("appView");
+    const codeInput = document.getElementById("codeInput");
+    const loginBtn = document.getElementById("loginBtn");
+    const logoutBtn = document.getElementById("logoutBtn");
+    const errEl = document.getElementById("err");
+
+    let currentUser = null;
+
+    async function fillList(colName, elId, fmt) {
+      const el = document.getElementById(elId);
+      el.innerHTML = "";
+      try {
+        const snap = await getDocs(collection(db, colName));
+        snap.forEach((d) => {
+          const li = document.createElement("li");
+          li.textContent = fmt(d.data());
+          el.appendChild(li);
+        });
+      } catch (e) {
+        const li = document.createElement("li");
+        li.textContent = "Məlumat yüklənmədi";
+        el.appendChild(li);
+      }
+    }
+
+    async function openDashboard(user) {
+      currentUser = user;
+      loginView.classList.add("hidden");
+      appView.classList.remove("hidden");
+      document.getElementById("welcome").textContent = "Xoş gəldin, " + (user.fullName || user.name || user.code);
+
+      const isTeacher = user.role === "teacher";
+      document.getElementById("roleLabel").textContent = isTeacher ? "Müəllim paneli" : "Şagird paneli";
+      document.getElementById("studentPanel").classList.toggle("hidden", isTeacher);
+      document.getElementById("teacherPanel").classList.toggle("hidden", !isTeacher);
+
+      if (!isTeacher) {
+        await fillList("Classes", "classesList", (d) =>
+          d.level ? `${d.title || d.name || "Sinif"} (${d.level})` : (d.title || d.name || JSON.stringify(d))
+        );
+        await fillList("assignments", "tasksList", (d) => d.title || JSON.stringify(d));
+        await fillList("messages", "msgsList", (d) => d.text || JSON.stringify(d));
+      }
+    }
+
+    loginBtn.addEventListener("click", async () => {
+      const code = codeInput.value.trim().toUpperCase();
+      errEl.textContent = "";
+      if (!code) {
+        errEl.textContent = "Kod daxil et.";
+        return;
+      }
+
+      try {
+        const q = query(collection(db, "accessCodes"), where("code", "==", code));
+        const snap = await getDocs(q);
+        if (!snap.empty) {
+          const data = snap.docs[0].data();
+          if (data.active === false) {
+            errEl.textContent = "Bu kod aktiv deyil.";
+            return;
+          }
+          await openDashboard({ code, ...data });
+          return;
+        }
+      } catch (_) {}
+
+      errEl.textContent = "Kod tapılmadı.";
+    });
+
+    logoutBtn.addEventListener("click", () => {
+      currentUser = null;
+      codeInput.value = "";
+      appView.classList.add("hidden");
+      loginView.classList.remove("hidden");
+    });
+
+    document.getElementById("sendSubBtn").addEventListener("click", async () => {
+      const title = document.getElementById("subTitle").value.trim();
+      const text = document.getElementById("subText").value.trim();
+      const status = document.getElementById("subStatus");
+      if (!text) return;
+      try {
+        await addDoc(collection(db, "submissions"), {
+          code: currentUser?.code || "MZA-01",
+          title,
+          text,
+          createdAt: Date.now()
+        });
+        status.textContent = "Cavab göndərildi.";
+        document.getElementById("subText").value = "";
+      } catch (e) {
+        status.textContent = "Göndərilmədi (Firebase icazələrini yoxla).";
+      }
+    });
+
+    document.getElementById("addTaskBtn").addEventListener("click", async () => {
+      const title = document.getElementById("newTaskTitle").value.trim();
+      const status = document.getElementById("teacherStatus");
+      if (!title) return;
+      try {
+        await addDoc(collection(db, "assignments"), { title, createdAt: Date.now() });
+        status.textContent = "Tapşırıq əlavə edildi.";
+        document.getElementById("newTaskTitle").value = "";
+      } catch (e) {
+        status.textContent = "Əlavə edilmədi (Firebase icazələrini yoxla).";
+      }
+    });
+  </script>
+</body>
+</html>
