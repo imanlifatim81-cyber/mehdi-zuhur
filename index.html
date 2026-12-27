@@ -37,6 +37,13 @@
     .panel.active { display: block; }
     .card { border: 1px solid #e5e7eb; border-radius: 10px; padding: 14px; margin-bottom: 12px; background: #fff; }
     .card h3 { margin: 0 0 10px; font-size: 15px; color: var(--primary); }
+    .stats-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px; }
+    .stat-box {
+      background: var(--soft); border: 1px solid #dbeafe; border-radius: 10px;
+      padding: 10px 8px; text-align: center;
+    }
+    .stat-num { font-size: 20px; font-weight: 800; color: var(--primary); line-height: 1.1; }
+    .stat-label { font-size: 11px; color: var(--muted); margin-top: 4px; font-weight: 600; }
     .field { margin-bottom: 11px; }
     label { display: block; font-size: 12.5px; font-weight: 600; margin-bottom: 4px; color: #374151; }
     input, select, textarea {
@@ -283,6 +290,21 @@
       </div>
 
       <div class="panel" id="infoPanel">
+        <div class="stats-grid">
+          <div class="stat-box">
+            <div class="stat-num" id="studentCount">0</div>
+            <div class="stat-label">Uşaq (Şagird)</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-num" id="teacherCount">0</div>
+            <div class="stat-label">Müəllimə</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-num" id="totalCount">0</div>
+            <div class="stat-label">Ümumi</div>
+          </div>
+        </div>
+
         <div class="card">
           <h3>Dərs Cədvəli</h3>
           <div id="scheduleDisplay" style="font-size:13px; white-space:pre-line; margin-bottom:10px;"></div>
@@ -302,7 +324,7 @@
 
   <script>
     (function () {
-      const SUPABASE_URL = "BURAYA_PROJECT_URL_YAZIN";
+      const SUPABASE_URL = "https://amrcmdqhutgifphfvjpn.supabase.co";
       const SUPABASE_ANON_KEY = "BURAYA_ANON_KEY_YAZIN";
 
       const CARD_NUMBERS = [
@@ -324,7 +346,7 @@
         "Məclislər"
       ];
 
-      const sb = (window.supabase && SUPABASE_URL.startsWith("http"))
+      const sb = (window.supabase && SUPABASE_URL.startsWith("http") && !SUPABASE_ANON_KEY.includes("BURAYA_"))
         ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
         : null;
 
@@ -374,10 +396,20 @@
 
       function checkConfig() {
         if (!sb) {
-          alert("Zəhmət olmasa index.html faylında SUPABASE_URL və SUPABASE_ANON_KEY dəyərlərini yazın.");
+          alert("Zəhmət olmasa index.html faylında SUPABASE_ANON_KEY dəyərini yazın.");
           return false;
         }
         return true;
+      }
+
+      function dedupeUsers(rows = []) {
+        const seen = new Set();
+        return rows.filter(u => {
+          const key = (u.code || `${u.role}:${u.name}:${u.phone}`).toUpperCase();
+          if (seen.has(key)) return false;
+          seen.add(key);
+          return true;
+        });
       }
 
       async function uploadFile(file, folder) {
@@ -539,6 +571,7 @@
           if (!currentUser) return;
           if (document.getElementById("centerPanel").classList.contains("active")) renderCenterChat();
           if (document.getElementById("lessonsPanel").classList.contains("active")) renderLessonRoom();
+          if (document.getElementById("infoPanel").classList.contains("active")) renderInfoTab();
         }, 5000);
       }
 
@@ -681,9 +714,17 @@
         const { data: sched } = await sb.from("academy_settings").select("value").eq("key", "schedule").maybeSingle();
         document.getElementById("scheduleDisplay").textContent = sched ? sched.value : "Dərs cədvəli hələ əlavə edilməyib.";
 
-        const { data: users } = await sb.from("users").select("*").order("created_at", { ascending: false });
+        const { data: rawUsers } = await sb.from("users").select("*").order("created_at", { ascending: false });
+        const users = dedupeUsers(rawUsers || []);
+
+        const studentNum = users.filter(u => u.role === "student").length;
+        const teacherNum = users.filter(u => u.role === "teacher").length;
+        document.getElementById("studentCount").textContent = String(studentNum);
+        document.getElementById("teacherCount").textContent = String(teacherNum);
+        document.getElementById("totalCount").textContent = String(users.length);
+
         const list = document.getElementById("usersList");
-        if (!users || !users.length) {
+        if (!users.length) {
           list.innerHTML = `<div style="font-size:12.5px; color:var(--muted);">Hələ heç kim qeydiyyatdan keçməyib.</div>`;
           return;
         }
