@@ -48,6 +48,11 @@
     }
     input:focus, select:focus, textarea:focus { outline: none; border-color: var(--primary); }
 
+    .courses-header { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 6px; }
+    .link-btn {
+      background: none; border: none; color: var(--primary); font-size: 12px;
+      font-weight: 700; cursor: pointer; padding: 0; text-decoration: underline;
+    }
     .courses-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
     .course-item {
       display: flex; align-items: center; gap: 6px; font-size: 12px;
@@ -143,7 +148,10 @@
             <input id="stEmail" type="email" placeholder="ad@mail.com" />
           </div>
           <div class="field">
-            <label>Oxumaq istədiyiniz dərsləri seçin</label>
+            <div class="courses-header">
+              <label style="margin:0;">Oxumaq istədiyiniz fənləri seçin</label>
+              <button type="button" class="link-btn" id="stSelectAllBtn">Hamısını seç</button>
+            </div>
             <div class="courses-grid" id="studentCoursesBox"></div>
           </div>
           <div class="field">
@@ -185,9 +193,12 @@
             <input id="tcEmail" type="email" placeholder="muellime@mail.com" />
           </div>
           <div class="field">
-            <label>Tədris edəcəyi dərslər (ən çox 4 dərs)</label>
+            <div class="courses-header">
+              <label style="margin:0;">Tədris edəcəyi fənlər (bütün fənlər seçilə bilər)</label>
+              <button type="button" class="link-btn" id="tcSelectAllBtn">Hamısını seç</button>
+            </div>
             <div class="courses-grid" id="teacherCoursesBox"></div>
-            <div id="tcCourseHint" class="hint">Seçilib: 0 / 4</div>
+            <div id="tcCourseHint" class="hint">Seçilib: 0 / 10</div>
           </div>
           <button type="button" class="btn" id="tcRegBtn">Müəllimə kimi qeydiyyatdan keç</button>
           <div id="tcRegResult"></div>
@@ -245,7 +256,7 @@
 
       <div class="panel" id="lessonsPanel">
         <div class="card">
-          <label>Dərs seçin (hər dərsin öz ayrı chatı, PDF-i və Meet linki var)</label>
+          <label>Fənn seçin (hər fənnin öz ayrı chatı, PDF-i və Meet linki var)</label>
           <select id="lessonSelect"></select>
         </div>
 
@@ -307,7 +318,6 @@
       ];
       // Çek göndərmək üçün mərkəz WhatsApp nömrəsi (istəsəniz dəyişin)
       const DEFAULT_WA_PHONE = "994500000000";
-      const MAX_TEACHER_COURSES = 4;
 
       const COURSES = [
         "Əxlaq",
@@ -322,7 +332,7 @@
         "Məclislər"
       ];
 
-      const DB_KEY = "mehdi_zuhur_academy_all_v6";
+      const DB_KEY = "mehdi_zuhur_academy_all_v7";
       let currentUser = null;
 
       function escapeHtml(str = "") {
@@ -432,13 +442,11 @@
       }
 
       function updateReceiptWaLink() {
-        const stPhone = document.getElementById("stPhone").value.trim();
         const pkg = document.getElementById("stPackage").value;
         const msg = `Salam, Mehdi Zühur Academy (${pkg}) ödəniş çekini göndərirəm.`;
         document.getElementById("waReceiptLink").href = buildWaUrl(DEFAULT_WA_PHONE, msg);
         renderWaPreview("stPhone", "stWaPreview", "Salam, Mehdi Zühur Academy ilə əlaqə saxlayıram.");
         renderWaPreview("tcPhone", "tcWaPreview", "Salam, Mehdi Zühur Academy müəllimə qeydiyyatı.");
-        void stPhone;
       }
 
       function togglePaymentBox() {
@@ -470,10 +478,19 @@
       }
 
       function updateTeacherCourseHint() {
-        const checked = [...document.querySelectorAll("#teacherCoursesBox input:checked")];
+        const checkedCount = document.querySelectorAll("#teacherCoursesBox input:checked").length;
         const hint = document.getElementById("tcCourseHint");
-        hint.textContent = `Seçilib: ${checked.length} / ${MAX_TEACHER_COURSES}`;
-        hint.style.color = checked.length >= MAX_TEACHER_COURSES ? "#0b4f8a" : "#6b7280";
+        hint.textContent = `Seçilib: ${checkedCount} / ${COURSES.length}`;
+        hint.style.color = checkedCount === COURSES.length ? "#0f766e" : "#6b7280";
+      }
+
+      function toggleSelectAll(boxId, btnId, afterFn) {
+        const inputs = [...document.querySelectorAll(`#${boxId} input[type="checkbox"]`)];
+        const allChecked = inputs.length > 0 && inputs.every(i => i.checked);
+        inputs.forEach(i => { i.checked = !allChecked; });
+        const btn = document.getElementById(btnId);
+        if (btn) btn.textContent = allChecked ? "Hamısını seç" : "Hamısını ləğv et";
+        if (typeof afterFn === "function") afterFn();
       }
 
       function generateUniqueCode(role, db) {
@@ -497,7 +514,7 @@
           const selectedCourses = [...document.querySelectorAll("#studentCoursesBox input:checked")].map(i => i.value);
           if (!name || !phone || selectedCourses.length === 0) {
             document.getElementById("stRegResult").innerHTML =
-              `<div class="code-box" style="color:#b91c1c;">Ad, telefon və ən azı 1 dərs seçin.</div>`;
+              `<div class="code-box" style="color:#b91c1c;">Ad, telefon və ən azı 1 fənn seçin.</div>`;
             return;
           }
           const code = generateUniqueCode("student", db);
@@ -524,12 +541,7 @@
           }
           if (selectedCourses.length === 0) {
             document.getElementById("tcRegResult").innerHTML =
-              `<div class="code-box" style="color:#b91c1c;">Ən azı 1 dərs seçin.</div>`;
-            return;
-          }
-          if (selectedCourses.length > MAX_TEACHER_COURSES) {
-            document.getElementById("tcRegResult").innerHTML =
-              `<div class="code-box" style="color:#b91c1c;">1 müəllimə ən çox ${MAX_TEACHER_COURSES} dərs seçə bilər.</div>`;
+              `<div class="code-box" style="color:#b91c1c;">Ən azı 1 fənn seçin.</div>`;
             return;
           }
           const code = generateUniqueCode("teacher", db);
@@ -572,7 +584,7 @@
         document.getElementById("monthlyNotice").classList.toggle("hidden", !showMonthly);
 
         const lessonSelect = document.getElementById("lessonSelect");
-        const allowed = user.courses && user.courses.length ? user.courses.slice(0, user.role === "teacher" ? MAX_TEACHER_COURSES : COURSES.length) : COURSES;
+        const allowed = user.courses && user.courses.length ? user.courses : COURSES;
         lessonSelect.innerHTML = allowed.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join("");
 
         document.getElementById("teacherControls").classList.toggle("hidden", user.role !== "teacher");
@@ -721,7 +733,7 @@
                 ${u.role === "teacher" ? "Müəllimə" : "Şagird"}
               </span>
               <div style="font-size:12px; color:var(--muted); margin-top:2px;">
-                Kod: ${escapeHtml(u.code)} • Dərslər: ${escapeHtml((u.courses || []).join(", "))}
+                Kod: ${escapeHtml(u.code)} • Fənlər: ${escapeHtml((u.courses || []).join(", "))}
               </div>
               <a class="wa-inline" href="${escapeHtml(waUrl)}" target="_blank" rel="noopener noreferrer">WhatsApp: ${escapeHtml(u.phone)} →</a>
             </div>`;
@@ -742,16 +754,13 @@
           return `<label class="course-item"><input type="checkbox" value="${safeC}" /> ${safeC}</label>`;
         }).join("");
 
-        tcBox.addEventListener("change", e => {
-          const cb = e.target;
-          if (!cb || cb.type !== "checkbox") return;
-          const checkedCount = tcBox.querySelectorAll("input:checked").length;
-          if (checkedCount > MAX_TEACHER_COURSES) {
-            cb.checked = false;
-            alert(`1 müəllimə ən çox ${MAX_TEACHER_COURSES} dərs seçə bilər.`);
-          }
-          updateTeacherCourseHint();
-        });
+        tcBox.addEventListener("change", updateTeacherCourseHint);
+        document.getElementById("stSelectAllBtn").addEventListener("click", () =>
+          toggleSelectAll("studentCoursesBox", "stSelectAllBtn")
+        );
+        document.getElementById("tcSelectAllBtn").addEventListener("click", () =>
+          toggleSelectAll("teacherCoursesBox", "tcSelectAllBtn", updateTeacherCourseHint)
+        );
 
         togglePaymentBox();
 
