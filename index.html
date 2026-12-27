@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#0b4f8a" />
   <title>Mehdi Zühur Academy</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <style>
     :root {
       --primary: #0b4f8a;
@@ -21,12 +22,10 @@
     * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; }
     body { margin: 0; background: var(--bg); color: var(--text); }
     .wrap { max-width: 480px; margin: 0 auto; min-height: 100vh; background: var(--card); padding: 16px 15px 44px; }
-
     .brand { text-align: center; padding: 10px 0 14px; border-bottom: 1px solid #e5e7eb; }
     .brand svg { width: 58px; height: 42px; margin-bottom: 4px; }
     .brand h1 { margin: 0; font-size: 22px; color: var(--accent); letter-spacing: 0.2px; }
     .brand p { margin: 4px 0 0; font-size: 12.5px; color: var(--muted); }
-
     .tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 14px 0; }
     .tab-btn {
       padding: 10px 6px; border: 1px solid var(--border); background: #fff;
@@ -34,10 +33,8 @@
       touch-action: manipulation;
     }
     .tab-btn.active { background: var(--primary); color: #fff; border-color: var(--primary); }
-
     .panel { display: none; }
     .panel.active { display: block; }
-
     .card { border: 1px solid #e5e7eb; border-radius: 10px; padding: 14px; margin-bottom: 12px; background: #fff; }
     .card h3 { margin: 0 0 10px; font-size: 15px; color: var(--primary); }
     .field { margin-bottom: 11px; }
@@ -47,7 +44,6 @@
       border-radius: 7px; font-size: 13.5px; background: #fff;
     }
     input:focus, select:focus, textarea:focus { outline: none; border-color: var(--primary); }
-
     .courses-header { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 6px; }
     .link-btn {
       background: none; border: none; color: var(--primary); font-size: 12px;
@@ -59,7 +55,6 @@
       background: var(--soft); padding: 7px 8px; border-radius: 7px; cursor: pointer;
     }
     .course-item input { width: auto; margin: 0; }
-
     .btn {
       width: 100%; padding: 11px; border: none; border-radius: 8px;
       background: var(--primary); color: #fff; font-weight: 600; font-size: 14px; cursor: pointer;
@@ -68,7 +63,6 @@
     .btn:hover { background: var(--primary-dark); }
     .btn.secondary { background: var(--accent); }
     .btn.small { width: auto; padding: 7px 12px; font-size: 12px; }
-
     .code-box {
       background: #ecfeff; border: 1px dashed var(--accent);
       padding: 10px; border-radius: 8px; margin-top: 10px; font-size: 13px;
@@ -81,7 +75,6 @@
       display: inline-block; margin-top: 4px; color: var(--success);
       font-weight: 600; font-size: 12px; text-decoration: underline;
     }
-
     .chat-box {
       max-height: 270px; overflow-y: auto; border: 1px solid #e5e7eb;
       border-radius: 8px; padding: 10px; background: #f9fafb; margin-bottom: 8px;
@@ -92,7 +85,6 @@
     }
     .msg-meta { font-size: 11px; color: var(--muted); margin-bottom: 3px; }
     .msg img { max-width: 100%; border-radius: 6px; margin-top: 6px; }
-
     .row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
     .hidden { display: none !important; }
     .list-item { border-bottom: 1px solid #e5e7eb; padding: 8px 0; font-size: 13px; }
@@ -162,7 +154,6 @@
               <option value="İanə et (istədiyin qədər)">İanə et (istədiyin qədər)</option>
             </select>
           </div>
-
           <div class="card" id="paymentCard" style="background:#f8fafc;">
             <h3 id="paymentTitle">Aylıq 5 AZN Ödəniş</h3>
             <div id="paymentDetails" style="font-size:13px;"></div>
@@ -170,7 +161,6 @@
               WhatsApp-da çek göndər →
             </a>
           </div>
-
           <button type="button" class="btn" id="stRegBtn">Qeydiyyatdan keç və şəxsi kod al</button>
           <div id="stRegResult"></div>
         </div>
@@ -312,11 +302,13 @@
 
   <script>
     (function () {
+      const SUPABASE_URL = "BURAYA_PROJECT_URL_YAZIN";
+      const SUPABASE_ANON_KEY = "BURAYA_ANON_KEY_YAZIN";
+
       const CARD_NUMBERS = [
         "4169 7388 5076 3362",
         "4169 733 6565 8268"
       ];
-      // Çek göndərmək üçün mərkəz WhatsApp nömrəsi (istəsəniz dəyişin)
       const DEFAULT_WA_PHONE = "994500000000";
 
       const COURSES = [
@@ -332,8 +324,12 @@
         "Məclislər"
       ];
 
-      const DB_KEY = "mehdi_zuhur_academy_all_v7";
+      const sb = (window.supabase && SUPABASE_URL.startsWith("http"))
+        ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
+        : null;
+
       let currentUser = null;
+      let pollTimer = null;
 
       function escapeHtml(str = "") {
         return String(str)
@@ -367,10 +363,7 @@
         const raw = document.getElementById(inputId).value.trim();
         const normalized = normalizeWaPhone(raw);
         const el = document.getElementById(previewId);
-        if (!normalized) {
-          el.innerHTML = "";
-          return;
-        }
+        if (!normalized) { el.innerHTML = ""; return; }
         const url = buildWaUrl(normalized, defaultText);
         el.innerHTML = `<a class="wa-inline" href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">WhatsApp-da aç (+${escapeHtml(normalized)}) →</a>`;
       }
@@ -379,45 +372,22 @@
         return new Date().toLocaleTimeString("az-AZ", { hour: "2-digit", minute: "2-digit" });
       }
 
-      function loadDB() {
-        try {
-          const raw = localStorage.getItem(DB_KEY);
-          if (raw) {
-            const parsed = JSON.parse(raw);
-            parsed.lessons = parsed.lessons || {};
-            COURSES.forEach(c => {
-              if (!parsed.lessons[c]) parsed.lessons[c] = { meet: "", pdfName: "", pdfData: "", chat: [] };
-            });
-            parsed.users = Array.isArray(parsed.users) ? parsed.users : [];
-            parsed.centerChat = Array.isArray(parsed.centerChat) ? parsed.centerChat : [];
-            parsed.schedule = parsed.schedule || "Dərs cədvəli hələ əlavə edilməyib.";
-            return parsed;
-          }
-        } catch (e) {}
-
-        const initial = {
-          users: [],
-          schedule: "Dərs cədvəli hələ əlavə edilməyib.",
-          centerChat: [
-            { sender: "Sistem", role: "admin", text: "Mehdi Zühur Academy mərkəz elan qrupuna xoş gəlmisiniz.", img: "", time: nowTime() }
-          ],
-          lessons: {}
-        };
-        COURSES.forEach(c => {
-          initial.lessons[c] = { meet: "", pdfName: "", pdfData: "", chat: [] };
-        });
-        saveDB(initial);
-        return initial;
-      }
-
-      function saveDB(db) {
-        try {
-          localStorage.setItem(DB_KEY, JSON.stringify(db));
-          return true;
-        } catch (e) {
-          alert("Brauzer yaddaşı doldu. Daha kiçik şəkil və ya PDF seçin.");
+      function checkConfig() {
+        if (!sb) {
+          alert("Zəhmət olmasa index.html faylında SUPABASE_URL və SUPABASE_ANON_KEY dəyərlərini yazın.");
           return false;
         }
+        return true;
+      }
+
+      async function uploadFile(file, folder) {
+        if (!file) return "";
+        const ext = (file.name.split(".").pop() || "bin").replace(/[^a-zA-Z0-9]/g, "");
+        const path = `${folder}/${Date.now()}_${Math.random().toString(36).slice(2, 8)}.${ext}`;
+        const { error } = await sb.storage.from("uploads").upload(path, file, { upsert: true });
+        if (error) throw error;
+        const { data } = sb.storage.from("uploads").getPublicUrl(path);
+        return data.publicUrl;
       }
 
       function switchAuthTab(panelId) {
@@ -493,78 +463,51 @@
         if (typeof afterFn === "function") afterFn();
       }
 
-      function generateUniqueCode(role, db) {
+      function generateCode(role) {
         const prefix = role === "teacher" ? "MZA-T-" : "MZA-S-";
-        let code = "";
-        let guard = 0;
-        do {
-          code = prefix + Math.floor(1000 + Math.random() * 9000);
-          guard++;
-        } while (db.users.some(u => u.code === code) && guard < 1000);
-        return code;
+        return prefix + Math.floor(1000 + Math.random() * 9000);
       }
 
-      function registerUser(role) {
-        const db = loadDB();
-        if (role === "student") {
-          const name = document.getElementById("stFullName").value.trim();
-          const phone = document.getElementById("stPhone").value.trim();
-          const email = document.getElementById("stEmail").value.trim();
-          const pkg = document.getElementById("stPackage").value;
-          const selectedCourses = [...document.querySelectorAll("#studentCoursesBox input:checked")].map(i => i.value);
-          if (!name || !phone || selectedCourses.length === 0) {
-            document.getElementById("stRegResult").innerHTML =
-              `<div class="code-box" style="color:#b91c1c;">Ad, telefon və ən azı 1 fənn seçin.</div>`;
-            return;
-          }
-          const code = generateUniqueCode("student", db);
-          const waNormalized = normalizeWaPhone(phone);
-          db.users.push({ role: "student", name, phone, waNormalized, email, pkg, courses: selectedCourses, code });
-          if (!saveDB(db)) return;
-          const safeCode = escapeHtml(code);
-          const waUrl = buildWaUrl(phone, `Salam, mən ${name} (${code}).`);
-          document.getElementById("stRegResult").innerHTML = `
-            <div class="code-box">
-              Qeydiyyat tamamlandı! Şəxsi giriş kodunuz: <strong>${safeCode}</strong><br/>
-              <a class="wa-inline" href="${escapeHtml(waUrl)}" target="_blank" rel="noopener noreferrer">WhatsApp-da aç →</a><br/>
-              <button type="button" class="btn small quick-login-btn" style="margin-top:8px;" data-code="${safeCode}">Kodla səhifəmə gir</button>
-            </div>`;
-        } else {
-          const name = document.getElementById("tcFullName").value.trim();
-          const phone = document.getElementById("tcPhone").value.trim();
-          const email = document.getElementById("tcEmail").value.trim();
-          const selectedCourses = [...document.querySelectorAll("#teacherCoursesBox input:checked")].map(i => i.value);
-          if (!name || !phone) {
-            document.getElementById("tcRegResult").innerHTML =
-              `<div class="code-box" style="color:#b91c1c;">Ad və telefon daxil edin.</div>`;
-            return;
-          }
-          if (selectedCourses.length === 0) {
-            document.getElementById("tcRegResult").innerHTML =
-              `<div class="code-box" style="color:#b91c1c;">Ən azı 1 fənn seçin.</div>`;
-            return;
-          }
-          const code = generateUniqueCode("teacher", db);
-          const waNormalized = normalizeWaPhone(phone);
-          db.users.push({ role: "teacher", name, phone, waNormalized, email, courses: selectedCourses, code });
-          if (!saveDB(db)) return;
-          const safeCode = escapeHtml(code);
-          const waUrl = buildWaUrl(phone, `Salam, mən müəllimə ${name} (${code}).`);
-          document.getElementById("tcRegResult").innerHTML = `
-            <div class="code-box">
-              Müəllimə qeydiyyatı tamamlandı! Şəxsi kodunuz: <strong>${safeCode}</strong><br/>
-              <a class="wa-inline" href="${escapeHtml(waUrl)}" target="_blank" rel="noopener noreferrer">WhatsApp-da aç →</a><br/>
-              <button type="button" class="btn small quick-login-btn" style="margin-top:8px;" data-code="${safeCode}">Kodla səhifəmə gir</button>
-            </div>`;
+      async function registerUser(role) {
+        if (!checkConfig()) return;
+        const isStudent = role === "student";
+        const name = document.getElementById(isStudent ? "stFullName" : "tcFullName").value.trim();
+        const phone = document.getElementById(isStudent ? "stPhone" : "tcPhone").value.trim();
+        const email = document.getElementById(isStudent ? "stEmail" : "tcEmail").value.trim();
+        const pkg = isStudent ? document.getElementById("stPackage").value : "";
+        const selectedCourses = [...document.querySelectorAll(`#${isStudent ? "studentCoursesBox" : "teacherCoursesBox"} input:checked`)].map(i => i.value);
+        const resultEl = document.getElementById(isStudent ? "stRegResult" : "tcRegResult");
+
+        if (!name || !phone || selectedCourses.length === 0) {
+          resultEl.innerHTML = `<div class="code-box" style="color:#b91c1c;">Ad, telefon və ən azı 1 fənn seçin.</div>`;
+          return;
         }
+
+        const code = generateCode(role);
+        const { error } = await sb.from("users").insert({
+          code, role, name, phone, email, pkg, courses: selectedCourses
+        });
+        if (error) {
+          resultEl.innerHTML = `<div class="code-box" style="color:#b91c1c;">Xəta: ${escapeHtml(error.message)}</div>`;
+          return;
+        }
+
+        const safeCode = escapeHtml(code);
+        const waUrl = buildWaUrl(phone, `Salam, mən ${isStudent ? "" : "müəllimə "}${name} (${code}).`);
+        resultEl.innerHTML = `
+          <div class="code-box">
+            Qeydiyyat tamamlandı! Şəxsi kodunuz: <strong>${safeCode}</strong><br/>
+            <a class="wa-inline" href="${escapeHtml(waUrl)}" target="_blank" rel="noopener noreferrer">WhatsApp-da aç →</a><br/>
+            <button type="button" class="btn small quick-login-btn" style="margin-top:8px;" data-code="${safeCode}">Kodla səhifəmə gir</button>
+          </div>`;
       }
 
-      function loginWithCode(forcedCode) {
+      async function loginWithCode(forcedCode) {
+        if (!checkConfig()) return;
         const rawCode = typeof forcedCode === "string" ? forcedCode : document.getElementById("loginCodeInput").value;
         const code = rawCode.trim().toUpperCase();
-        const db = loadDB();
-        const user = db.users.find(u => u.code === code);
-        if (!user) {
+        const { data: user, error } = await sb.from("users").select("*").eq("code", code).maybeSingle();
+        if (error || !user) {
           document.getElementById("loginMsg").textContent = "Bu kod tapılmadı. Əvvəl qeydiyyatdan keçin.";
           return;
         }
@@ -591,140 +534,160 @@
         document.getElementById("teacherScheduleBox").classList.toggle("hidden", user.role !== "teacher");
 
         switchAppTab("center");
-        renderInfoTab();
+        if (pollTimer) clearInterval(pollTimer);
+        pollTimer = setInterval(() => {
+          if (!currentUser) return;
+          if (document.getElementById("centerPanel").classList.contains("active")) renderCenterChat();
+          if (document.getElementById("lessonsPanel").classList.contains("active")) renderLessonRoom();
+        }, 5000);
       }
 
       function logout() {
         currentUser = null;
+        if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
         document.getElementById("appSection").classList.add("hidden");
         document.getElementById("authSection").classList.remove("hidden");
       }
 
-      function readFileAsDataURL(file) {
-        return new Promise(resolve => {
-          if (!file) return resolve("");
-          const reader = new FileReader();
-          reader.onload = () => resolve(reader.result);
-          reader.onerror = () => resolve("");
-          reader.readAsDataURL(file);
-        });
-      }
-
       async function sendMessage(target) {
-        if (!currentUser) return;
-        const db = loadDB();
+        if (!currentUser || !checkConfig()) return;
         const textEl = document.getElementById(target === "center" ? "centerText" : "lessonText");
         const imgEl = document.getElementById(target === "center" ? "centerImg" : "lessonImg");
         const text = textEl.value.trim();
         const imgFile = imgEl.files[0];
-        if (imgFile && imgFile.size > 1500000) {
-          alert("Şəkil 1.5 MB-dan kiçik olmalıdır.");
+        if (!text && !imgFile) return;
+
+        let img_url = "";
+        try {
+          if (imgFile) img_url = await uploadFile(imgFile, "images");
+        } catch (e) {
+          alert("Şəkil yüklənmədi: " + e.message);
           return;
         }
-        const img = await readFileAsDataURL(imgFile);
-        if (!text && !img) return;
 
-        const msg = { sender: currentUser.name, role: currentUser.role, text, img, time: nowTime() };
+        const payload = {
+          sender: currentUser.name,
+          role: currentUser.role,
+          text,
+          img_url,
+          time_label: nowTime()
+        };
+
         if (target === "center") {
-          db.centerChat.push(msg);
-          if (!saveDB(db)) return;
-          textEl.value = "";
-          imgEl.value = "";
+          const { error } = await sb.from("center_messages").insert(payload);
+          if (error) { alert(error.message); return; }
+          textEl.value = ""; imgEl.value = "";
           renderCenterChat();
         } else {
-          const course = document.getElementById("lessonSelect").value;
-          db.lessons[course].chat.push(msg);
-          if (!saveDB(db)) return;
-          textEl.value = "";
-          imgEl.value = "";
+          payload.course = document.getElementById("lessonSelect").value;
+          const { error } = await sb.from("lesson_messages").insert(payload);
+          if (error) { alert(error.message); return; }
+          textEl.value = ""; imgEl.value = "";
           renderLessonRoom();
         }
       }
 
       function renderChatList(boxId, list) {
         const box = document.getElementById(boxId);
-        if (!list.length) {
+        if (!list || !list.length) {
           box.innerHTML = `<div style="font-size:12.5px; color:var(--muted);">Hələ mesaj yoxdur.</div>`;
           return;
         }
         box.innerHTML = list.map(m => {
           const roleLabel = m.role === "teacher" ? "Müəllimə" : m.role === "admin" ? "Mərkəz" : "Şagird";
-          const imgSrc = m.img && /^data:image\//.test(m.img) ? m.img : "";
+          const imgSrc = safeUrl(m.img_url);
           return `
             <div class="msg">
-              <div class="msg-meta"><strong>${escapeHtml(m.sender)}</strong> (${roleLabel}) • ${escapeHtml(m.time)}</div>
+              <div class="msg-meta"><strong>${escapeHtml(m.sender)}</strong> (${roleLabel}) • ${escapeHtml(m.time_label)}</div>
               ${m.text ? `<div>${escapeHtml(m.text)}</div>` : ""}
-              ${imgSrc ? `<img src="${imgSrc}" alt="şəkil" />` : ""}
+              ${imgSrc ? `<img src="${escapeHtml(imgSrc)}" alt="şəkil" />` : ""}
             </div>`;
         }).join("");
         box.scrollTop = box.scrollHeight;
       }
 
-      function renderCenterChat() {
-        renderChatList("centerChatBox", loadDB().centerChat);
+      async function renderCenterChat() {
+        if (!sb) return;
+        const { data } = await sb.from("center_messages").select("*").order("created_at", { ascending: true });
+        renderChatList("centerChatBox", data || []);
       }
 
       async function saveLessonMeta() {
-        if (!currentUser || currentUser.role !== "teacher") return;
+        if (!currentUser || currentUser.role !== "teacher" || !checkConfig()) return;
         const course = document.getElementById("lessonSelect").value;
         const meetRaw = document.getElementById("meetInput").value.trim();
-        const meet = safeUrl(meetRaw);
-        if (meetRaw && !meet) {
+        const meet_url = safeUrl(meetRaw);
+        if (meetRaw && !meet_url) {
           alert("Meet linki http:// və ya https:// ilə başlamalıdır.");
           return;
         }
         const pdfFile = document.getElementById("pdfInput").files[0];
-        if (pdfFile && pdfFile.size > 2000000) {
-          alert("PDF 2 MB-dan kiçik olmalıdır.");
+        let pdf_url = "";
+        let pdf_name = "";
+        try {
+          if (pdfFile) {
+            pdf_url = await uploadFile(pdfFile, "pdfs");
+            pdf_name = pdfFile.name;
+          }
+        } catch (e) {
+          alert("PDF yüklənmədi: " + e.message);
           return;
         }
-        const db = loadDB();
-        if (meet) db.lessons[course].meet = meet;
-        if (pdfFile) {
-          db.lessons[course].pdfName = pdfFile.name;
-          db.lessons[course].pdfData = await readFileAsDataURL(pdfFile);
-        }
-        if (!saveDB(db)) return;
+
+        const { data: existing } = await sb.from("lesson_rooms").select("*").eq("course", course).maybeSingle();
+        const row = {
+          course,
+          meet_url: meet_url || (existing ? existing.meet_url : ""),
+          pdf_name: pdf_name || (existing ? existing.pdf_name : ""),
+          pdf_url: pdf_url || (existing ? existing.pdf_url : "")
+        };
+        const { error } = await sb.from("lesson_rooms").upsert(row);
+        if (error) { alert(error.message); return; }
         document.getElementById("meetInput").value = "";
         document.getElementById("pdfInput").value = "";
         renderLessonRoom();
       }
 
-      function renderLessonRoom() {
+      async function renderLessonRoom() {
+        if (!sb) return;
         const course = document.getElementById("lessonSelect").value;
         if (!course) return;
-        const room = loadDB().lessons[course] || { meet: "", pdfName: "", pdfData: "", chat: [] };
         document.getElementById("roomTitle").textContent = `${course} — Dərs Otağı`;
-        const validMeet = safeUrl(room.meet);
+        const { data: room } = await sb.from("lesson_rooms").select("*").eq("course", course).maybeSingle();
+        const validMeet = room ? safeUrl(room.meet_url) : "";
         document.getElementById("roomMeetDisplay").innerHTML = validMeet
           ? `<a href="${escapeHtml(validMeet)}" target="_blank" rel="noopener noreferrer">${escapeHtml(validMeet)}</a>`
           : "Hələ əlavə edilməyib";
-        const validPdf = room.pdfData && /^data:application\/pdf/.test(room.pdfData) ? room.pdfData : "";
+        const validPdf = room ? safeUrl(room.pdf_url) : "";
         document.getElementById("roomPdfDisplay").innerHTML = validPdf
-          ? `<a class="pdf-link" href="${validPdf}" download="${escapeHtml(room.pdfName || "ders.pdf")}">${escapeHtml(room.pdfName || "ders.pdf")} (Yüklə)</a>`
-          : escapeHtml(room.pdfName || "Hələ yüklənməyib");
-        renderChatList("lessonChatBox", room.chat || []);
+          ? `<a class="pdf-link" href="${escapeHtml(validPdf)}" target="_blank" rel="noopener noreferrer">${escapeHtml(room.pdf_name || "ders.pdf")} (Aç / Yüklə)</a>`
+          : "Hələ yüklənməyib";
+
+        const { data: msgs } = await sb.from("lesson_messages").select("*").eq("course", course).order("created_at", { ascending: true });
+        renderChatList("lessonChatBox", msgs || []);
       }
 
-      function saveSchedule() {
-        if (!currentUser || currentUser.role !== "teacher") return;
+      async function saveSchedule() {
+        if (!currentUser || currentUser.role !== "teacher" || !checkConfig()) return;
         const val = document.getElementById("scheduleInput").value.trim();
         if (!val) return;
-        const db = loadDB();
-        db.schedule = val;
-        if (!saveDB(db)) return;
+        const { error } = await sb.from("academy_settings").upsert({ key: "schedule", value: val });
+        if (error) { alert(error.message); return; }
         renderInfoTab();
       }
 
-      function renderInfoTab() {
-        const db = loadDB();
-        document.getElementById("scheduleDisplay").textContent = db.schedule;
+      async function renderInfoTab() {
+        if (!sb) return;
+        const { data: sched } = await sb.from("academy_settings").select("value").eq("key", "schedule").maybeSingle();
+        document.getElementById("scheduleDisplay").textContent = sched ? sched.value : "Dərs cədvəli hələ əlavə edilməyib.";
+
+        const { data: users } = await sb.from("users").select("*").order("created_at", { ascending: false });
         const list = document.getElementById("usersList");
-        if (!db.users.length) {
+        if (!users || !users.length) {
           list.innerHTML = `<div style="font-size:12.5px; color:var(--muted);">Hələ heç kim qeydiyyatdan keçməyib.</div>`;
           return;
         }
-        list.innerHTML = db.users.map(u => {
+        list.innerHTML = users.map(u => {
           const waUrl = buildWaUrl(u.phone, `Salam, ${u.name} (${u.code}).`);
           return `
             <div class="list-item">
@@ -743,33 +706,16 @@
       function init() {
         const stBox = document.getElementById("studentCoursesBox");
         const tcBox = document.getElementById("teacherCoursesBox");
-
-        stBox.innerHTML = COURSES.map(c => {
-          const safeC = escapeHtml(c);
-          return `<label class="course-item"><input type="checkbox" value="${safeC}" /> ${safeC}</label>`;
-        }).join("");
-
-        tcBox.innerHTML = COURSES.map(c => {
-          const safeC = escapeHtml(c);
-          return `<label class="course-item"><input type="checkbox" value="${safeC}" /> ${safeC}</label>`;
-        }).join("");
+        stBox.innerHTML = COURSES.map(c => `<label class="course-item"><input type="checkbox" value="${escapeHtml(c)}" /> ${escapeHtml(c)}</label>`).join("");
+        tcBox.innerHTML = COURSES.map(c => `<label class="course-item"><input type="checkbox" value="${escapeHtml(c)}" /> ${escapeHtml(c)}</label>`).join("");
 
         tcBox.addEventListener("change", updateTeacherCourseHint);
-        document.getElementById("stSelectAllBtn").addEventListener("click", () =>
-          toggleSelectAll("studentCoursesBox", "stSelectAllBtn")
-        );
-        document.getElementById("tcSelectAllBtn").addEventListener("click", () =>
-          toggleSelectAll("teacherCoursesBox", "tcSelectAllBtn", updateTeacherCourseHint)
-        );
+        document.getElementById("stSelectAllBtn").addEventListener("click", () => toggleSelectAll("studentCoursesBox", "stSelectAllBtn"));
+        document.getElementById("tcSelectAllBtn").addEventListener("click", () => toggleSelectAll("teacherCoursesBox", "tcSelectAllBtn", updateTeacherCourseHint));
 
         togglePaymentBox();
-
-        document.querySelectorAll("#authTabs .tab-btn").forEach(btn => {
-          btn.addEventListener("click", () => switchAuthTab(btn.dataset.authPanel));
-        });
-        document.querySelectorAll("#appTabs .tab-btn").forEach(btn => {
-          btn.addEventListener("click", () => switchAppTab(btn.dataset.appPanel));
-        });
+        document.querySelectorAll("#authTabs .tab-btn").forEach(btn => btn.addEventListener("click", () => switchAuthTab(btn.dataset.authPanel)));
+        document.querySelectorAll("#appTabs .tab-btn").forEach(btn => btn.addEventListener("click", () => switchAppTab(btn.dataset.appPanel)));
 
         document.getElementById("stPackage").addEventListener("change", togglePaymentBox);
         document.getElementById("stPhone").addEventListener("input", updateReceiptWaLink);
