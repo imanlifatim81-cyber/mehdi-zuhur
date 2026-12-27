@@ -72,6 +72,10 @@
       display: inline-block; margin-top: 8px; color: var(--success);
       font-weight: 700; font-size: 13px; text-decoration: none;
     }
+    .wa-inline {
+      display: inline-block; margin-top: 4px; color: var(--success);
+      font-weight: 600; font-size: 12px; text-decoration: underline;
+    }
 
     .chat-box {
       max-height: 270px; overflow-y: auto; border: 1px solid #e5e7eb;
@@ -98,6 +102,8 @@
       background: #eff6ff; border-left: 4px solid var(--primary);
       padding: 8px 10px; border-radius: 6px; font-size: 12.5px; margin-bottom: 10px;
     }
+    .hint { font-size: 11.5px; color: var(--muted); margin-top: 4px; }
+    .error-text { font-size: 12.5px; color: #b91c1c; margin-top: 6px; }
   </style>
 </head>
 <body>
@@ -129,7 +135,8 @@
           </div>
           <div class="field">
             <label>Telefon / WhatsApp</label>
-            <input id="stPhone" type="tel" placeholder="+994 50 000 00 00" />
+            <input id="stPhone" type="tel" placeholder="Məs: 050 123 45 67 və ya +994501234567" />
+            <div id="stWaPreview" class="hint"></div>
           </div>
           <div class="field">
             <label>E-poçt (istəyə bağlı)</label>
@@ -151,8 +158,7 @@
           <div class="card" id="paymentCard" style="background:#f8fafc;">
             <h3 id="paymentTitle">Aylıq 5 AZN Ödəniş</h3>
             <div id="paymentDetails" style="font-size:13px;"></div>
-            <a id="waReceiptLink" class="whatsapp-link" target="_blank" rel="noopener noreferrer"
-               href="https://wa.me/994500000000?text=Salam%2C%20Mehdi%20Z%C3%BChur%20Academy%20%C3%B6d%C9%99ni%C5%9F%20%C3%A7ekini%20g%C3%B6nd%C9%90rir%C9%99m.">
+            <a id="waReceiptLink" class="whatsapp-link" target="_blank" rel="noopener noreferrer" href="#">
               WhatsApp-da çek göndər →
             </a>
           </div>
@@ -171,15 +177,17 @@
           </div>
           <div class="field">
             <label>Telefon / WhatsApp</label>
-            <input id="tcPhone" type="tel" placeholder="+994 50 000 00 00" />
+            <input id="tcPhone" type="tel" placeholder="Məs: 050 123 45 67 və ya +994501234567" />
+            <div id="tcWaPreview" class="hint"></div>
           </div>
           <div class="field">
             <label>E-poçt (istəyə bağlı)</label>
             <input id="tcEmail" type="email" placeholder="muellime@mail.com" />
           </div>
           <div class="field">
-            <label>Tədris edəcəyi dərs</label>
-            <select id="tcCourse"></select>
+            <label>Tədris edəcəyi dərslər (ən çox 4 dərs)</label>
+            <div class="courses-grid" id="teacherCoursesBox"></div>
+            <div id="tcCourseHint" class="hint">Seçilib: 0 / 4</div>
           </div>
           <button type="button" class="btn" id="tcRegBtn">Müəllimə kimi qeydiyyatdan keç</button>
           <div id="tcRegResult"></div>
@@ -194,7 +202,7 @@
             <input id="loginCodeInput" type="text" placeholder="Məs: MZA-S-4821 və ya MZA-T-9104" />
           </div>
           <button type="button" class="btn" id="loginCodeBtn">Daxil ol</button>
-          <div id="loginMsg" style="margin-top:8px; font-size:13px; color:#b91c1c;"></div>
+          <div id="loginMsg" class="error-text"></div>
         </div>
       </div>
     </div>
@@ -205,6 +213,7 @@
           <div>
             <strong id="currentUserName"></strong>
             <div style="font-size:12px; color:var(--muted);" id="currentUserMeta"></div>
+            <div id="currentUserWa"></div>
           </div>
           <button type="button" class="btn small secondary" id="logoutBtn">Çıxış</button>
         </div>
@@ -296,7 +305,9 @@
         "4169 7388 5076 3362",
         "4169 733 6565 8268"
       ];
-      const WA_PHONE = "994500000000";
+      // Çek göndərmək üçün mərkəz WhatsApp nömrəsi (istəsəniz dəyişin)
+      const DEFAULT_WA_PHONE = "994500000000";
+      const MAX_TEACHER_COURSES = 4;
 
       const COURSES = [
         "Əxlaq",
@@ -311,7 +322,7 @@
         "Məclislər"
       ];
 
-      const DB_KEY = "mehdi_zuhur_academy_all_v5";
+      const DB_KEY = "mehdi_zuhur_academy_all_v6";
       let currentUser = null;
 
       function escapeHtml(str = "") {
@@ -326,6 +337,32 @@
       function safeUrl(url = "") {
         const trimmed = String(url).trim();
         return /^https?:\/\//i.test(trimmed) ? trimmed : "";
+      }
+
+      function normalizeWaPhone(raw = "") {
+        const digits = String(raw).replace(/\D/g, "");
+        if (!digits) return "";
+        if (digits.startsWith("994")) return digits;
+        if (digits.startsWith("0") && digits.length === 10) return "994" + digits.slice(1);
+        if (digits.length === 9) return "994" + digits;
+        return digits;
+      }
+
+      function buildWaUrl(rawPhone, text) {
+        const phone = normalizeWaPhone(rawPhone) || DEFAULT_WA_PHONE;
+        return `https://wa.me/${phone}?text=${encodeURIComponent(text || "Salam")}`;
+      }
+
+      function renderWaPreview(inputId, previewId, defaultText) {
+        const raw = document.getElementById(inputId).value.trim();
+        const normalized = normalizeWaPhone(raw);
+        const el = document.getElementById(previewId);
+        if (!normalized) {
+          el.innerHTML = "";
+          return;
+        }
+        const url = buildWaUrl(normalized, defaultText);
+        el.innerHTML = `<a class="wa-inline" href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">WhatsApp-da aç (+${escapeHtml(normalized)}) →</a>`;
       }
 
       function nowTime() {
@@ -394,6 +431,16 @@
         if (name === "info") renderInfoTab();
       }
 
+      function updateReceiptWaLink() {
+        const stPhone = document.getElementById("stPhone").value.trim();
+        const pkg = document.getElementById("stPackage").value;
+        const msg = `Salam, Mehdi Zühur Academy (${pkg}) ödəniş çekini göndərirəm.`;
+        document.getElementById("waReceiptLink").href = buildWaUrl(DEFAULT_WA_PHONE, msg);
+        renderWaPreview("stPhone", "stWaPreview", "Salam, Mehdi Zühur Academy ilə əlaqə saxlayıram.");
+        renderWaPreview("tcPhone", "tcWaPreview", "Salam, Mehdi Zühur Academy müəllimə qeydiyyatı.");
+        void stPhone;
+      }
+
       function togglePaymentBox() {
         const val = document.getElementById("stPackage").value;
         const title = document.getElementById("paymentTitle");
@@ -419,6 +466,14 @@
           title.textContent = "Könüllü İanə";
           details.innerHTML = `${cardsHtml}<div style="font-size:12px; color:var(--muted); margin-top:4px;">İstədiyiniz məbləğdə ianə edib çeki WhatsApp-da paylaşa bilərsiniz.</div>`;
         }
+        updateReceiptWaLink();
+      }
+
+      function updateTeacherCourseHint() {
+        const checked = [...document.querySelectorAll("#teacherCoursesBox input:checked")];
+        const hint = document.getElementById("tcCourseHint");
+        hint.textContent = `Seçilib: ${checked.length} / ${MAX_TEACHER_COURSES}`;
+        hint.style.color = checked.length >= MAX_TEACHER_COURSES ? "#0b4f8a" : "#6b7280";
       }
 
       function generateUniqueCode(role, db) {
@@ -446,31 +501,47 @@
             return;
           }
           const code = generateUniqueCode("student", db);
-          db.users.push({ role: "student", name, phone, email, pkg, courses: selectedCourses, code });
+          const waNormalized = normalizeWaPhone(phone);
+          db.users.push({ role: "student", name, phone, waNormalized, email, pkg, courses: selectedCourses, code });
           if (!saveDB(db)) return;
           const safeCode = escapeHtml(code);
+          const waUrl = buildWaUrl(phone, `Salam, mən ${name} (${code}).`);
           document.getElementById("stRegResult").innerHTML = `
             <div class="code-box">
               Qeydiyyat tamamlandı! Şəxsi giriş kodunuz: <strong>${safeCode}</strong><br/>
+              <a class="wa-inline" href="${escapeHtml(waUrl)}" target="_blank" rel="noopener noreferrer">WhatsApp-da aç →</a><br/>
               <button type="button" class="btn small quick-login-btn" style="margin-top:8px;" data-code="${safeCode}">Kodla səhifəmə gir</button>
             </div>`;
         } else {
           const name = document.getElementById("tcFullName").value.trim();
           const phone = document.getElementById("tcPhone").value.trim();
           const email = document.getElementById("tcEmail").value.trim();
-          const course = document.getElementById("tcCourse").value;
+          const selectedCourses = [...document.querySelectorAll("#teacherCoursesBox input:checked")].map(i => i.value);
           if (!name || !phone) {
             document.getElementById("tcRegResult").innerHTML =
               `<div class="code-box" style="color:#b91c1c;">Ad və telefon daxil edin.</div>`;
             return;
           }
+          if (selectedCourses.length === 0) {
+            document.getElementById("tcRegResult").innerHTML =
+              `<div class="code-box" style="color:#b91c1c;">Ən azı 1 dərs seçin.</div>`;
+            return;
+          }
+          if (selectedCourses.length > MAX_TEACHER_COURSES) {
+            document.getElementById("tcRegResult").innerHTML =
+              `<div class="code-box" style="color:#b91c1c;">1 müəllimə ən çox ${MAX_TEACHER_COURSES} dərs seçə bilər.</div>`;
+            return;
+          }
           const code = generateUniqueCode("teacher", db);
-          db.users.push({ role: "teacher", name, phone, email, courses: [course], code });
+          const waNormalized = normalizeWaPhone(phone);
+          db.users.push({ role: "teacher", name, phone, waNormalized, email, courses: selectedCourses, code });
           if (!saveDB(db)) return;
           const safeCode = escapeHtml(code);
+          const waUrl = buildWaUrl(phone, `Salam, mən müəllimə ${name} (${code}).`);
           document.getElementById("tcRegResult").innerHTML = `
             <div class="code-box">
               Müəllimə qeydiyyatı tamamlandı! Şəxsi kodunuz: <strong>${safeCode}</strong><br/>
+              <a class="wa-inline" href="${escapeHtml(waUrl)}" target="_blank" rel="noopener noreferrer">WhatsApp-da aç →</a><br/>
               <button type="button" class="btn small quick-login-btn" style="margin-top:8px;" data-code="${safeCode}">Kodla səhifəmə gir</button>
             </div>`;
         }
@@ -493,15 +564,16 @@
         document.getElementById("currentUserMeta").textContent =
           `${user.role === "teacher" ? "Müəllimə" : "Şagird"} • Kod: ${user.code}`;
 
+        const waUrl = buildWaUrl(user.phone, `Salam, ${user.name} (${user.code}).`);
+        document.getElementById("currentUserWa").innerHTML =
+          `<a class="wa-inline" href="${escapeHtml(waUrl)}" target="_blank" rel="noopener noreferrer">WhatsApp: ${escapeHtml(user.phone)} →</a>`;
+
         const showMonthly = user.role === "student" && user.pkg === "Aylıq 5 AZN";
         document.getElementById("monthlyNotice").classList.toggle("hidden", !showMonthly);
 
         const lessonSelect = document.getElementById("lessonSelect");
-        const allowed = user.role === "teacher" ? COURSES : (user.courses && user.courses.length ? user.courses : COURSES);
+        const allowed = user.courses && user.courses.length ? user.courses.slice(0, user.role === "teacher" ? MAX_TEACHER_COURSES : COURSES.length) : COURSES;
         lessonSelect.innerHTML = allowed.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join("");
-        if (user.role === "teacher" && user.courses && user.courses[0]) {
-          lessonSelect.value = user.courses[0];
-        }
 
         document.getElementById("teacherControls").classList.toggle("hidden", user.role !== "teacher");
         document.getElementById("teacherScheduleBox").classList.toggle("hidden", user.role !== "teacher");
@@ -640,30 +712,47 @@
           list.innerHTML = `<div style="font-size:12.5px; color:var(--muted);">Hələ heç kim qeydiyyatdan keçməyib.</div>`;
           return;
         }
-        list.innerHTML = db.users.map(u => `
-          <div class="list-item">
-            <strong>${escapeHtml(u.name)}</strong>
-            <span class="badge ${u.role === "teacher" ? "teacher-badge" : ""}">
-              ${u.role === "teacher" ? "Müəllimə" : "Şagird"}
-            </span>
-            <div style="font-size:12px; color:var(--muted); margin-top:2px;">
-              Kod: ${escapeHtml(u.code)} • Dərslər: ${escapeHtml((u.courses || []).join(", "))}
-            </div>
-          </div>
-        `).join("");
+        list.innerHTML = db.users.map(u => {
+          const waUrl = buildWaUrl(u.phone, `Salam, ${u.name} (${u.code}).`);
+          return `
+            <div class="list-item">
+              <strong>${escapeHtml(u.name)}</strong>
+              <span class="badge ${u.role === "teacher" ? "teacher-badge" : ""}">
+                ${u.role === "teacher" ? "Müəllimə" : "Şagird"}
+              </span>
+              <div style="font-size:12px; color:var(--muted); margin-top:2px;">
+                Kod: ${escapeHtml(u.code)} • Dərslər: ${escapeHtml((u.courses || []).join(", "))}
+              </div>
+              <a class="wa-inline" href="${escapeHtml(waUrl)}" target="_blank" rel="noopener noreferrer">WhatsApp: ${escapeHtml(u.phone)} →</a>
+            </div>`;
+        }).join("");
       }
 
       function init() {
-        const box = document.getElementById("studentCoursesBox");
-        const tcSel = document.getElementById("tcCourse");
-        box.innerHTML = COURSES.map(c => {
+        const stBox = document.getElementById("studentCoursesBox");
+        const tcBox = document.getElementById("teacherCoursesBox");
+
+        stBox.innerHTML = COURSES.map(c => {
           const safeC = escapeHtml(c);
           return `<label class="course-item"><input type="checkbox" value="${safeC}" /> ${safeC}</label>`;
         }).join("");
-        tcSel.innerHTML = COURSES.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join("");
 
-        document.getElementById("waReceiptLink").href =
-          `https://wa.me/${WA_PHONE}?text=${encodeURIComponent("Salam, Mehdi Zühur Academy ödəniş çekini göndərirəm.")}`;
+        tcBox.innerHTML = COURSES.map(c => {
+          const safeC = escapeHtml(c);
+          return `<label class="course-item"><input type="checkbox" value="${safeC}" /> ${safeC}</label>`;
+        }).join("");
+
+        tcBox.addEventListener("change", e => {
+          const cb = e.target;
+          if (!cb || cb.type !== "checkbox") return;
+          const checkedCount = tcBox.querySelectorAll("input:checked").length;
+          if (checkedCount > MAX_TEACHER_COURSES) {
+            cb.checked = false;
+            alert(`1 müəllimə ən çox ${MAX_TEACHER_COURSES} dərs seçə bilər.`);
+          }
+          updateTeacherCourseHint();
+        });
+
         togglePaymentBox();
 
         document.querySelectorAll("#authTabs .tab-btn").forEach(btn => {
@@ -674,6 +763,8 @@
         });
 
         document.getElementById("stPackage").addEventListener("change", togglePaymentBox);
+        document.getElementById("stPhone").addEventListener("input", updateReceiptWaLink);
+        document.getElementById("tcPhone").addEventListener("input", updateReceiptWaLink);
         document.getElementById("stRegBtn").addEventListener("click", () => registerUser("student"));
         document.getElementById("tcRegBtn").addEventListener("click", () => registerUser("teacher"));
         document.getElementById("loginCodeBtn").addEventListener("click", () => loginWithCode());
