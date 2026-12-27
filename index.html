@@ -19,7 +19,7 @@
     }
     * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; }
     body { margin: 0; background: var(--bg); color: var(--text); }
-    .wrap { max-width: 480px; margin: 0 auto; min-height: 100vh; background: var(--card); padding: 16px 15px 40px; }
+    .wrap { max-width: 480px; margin: 0 auto; min-height: 100vh; background: var(--card); padding: 16px 15px 44px; }
 
     .brand { text-align: center; padding: 10px 0 14px; border-bottom: 1px solid #e5e7eb; }
     .brand svg { width: 58px; height: 42px; margin-bottom: 4px; }
@@ -30,6 +30,7 @@
     .tab-btn {
       padding: 10px 6px; border: 1px solid var(--border); background: #fff;
       border-radius: 8px; font-size: 12px; font-weight: 600; cursor: pointer; color: var(--primary);
+      touch-action: manipulation;
     }
     .tab-btn.active { background: var(--primary); color: #fff; border-color: var(--primary); }
 
@@ -56,6 +57,7 @@
     .btn {
       width: 100%; padding: 11px; border: none; border-radius: 8px;
       background: var(--primary); color: #fff; font-weight: 600; font-size: 14px; cursor: pointer;
+      touch-action: manipulation;
     }
     .btn:hover { background: var(--primary-dark); }
     .btn.secondary { background: var(--accent); }
@@ -82,7 +84,7 @@
     .msg img { max-width: 100%; border-radius: 6px; margin-top: 6px; }
 
     .row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
-    .hidden { display: none; }
+    .hidden { display: none !important; }
     .list-item { border-bottom: 1px solid #e5e7eb; padding: 8px 0; font-size: 13px; }
     .list-item:last-child { border-bottom: none; }
     .badge {
@@ -111,10 +113,10 @@
     </div>
 
     <div id="authSection">
-      <div class="tabs">
-        <button type="button" class="tab-btn active" onclick="switchAuthTab('studentReg', this)">Şagird Qeydiyyat</button>
-        <button type="button" class="tab-btn" onclick="switchAuthTab('teacherReg', this)">Müəllimə Qeydiyyat</button>
-        <button type="button" class="tab-btn" onclick="switchAuthTab('codeLogin', this)">Kodla Giriş</button>
+      <div class="tabs" id="authTabs">
+        <button type="button" class="tab-btn active" data-auth-panel="studentReg">Şagird Qeydiyyat</button>
+        <button type="button" class="tab-btn" data-auth-panel="teacherReg">Müəllimə Qeydiyyat</button>
+        <button type="button" class="tab-btn" data-auth-panel="codeLogin">Kodla Giriş</button>
       </div>
 
       <div class="panel active" id="studentReg">
@@ -138,7 +140,7 @@
           </div>
           <div class="field">
             <label>Ödəniş paketi</label>
-            <select id="stPackage" onchange="togglePaymentBox()">
+            <select id="stPackage">
               <option value="Aylıq 5 AZN">Aylıq 5 AZN</option>
               <option value="Ödənişsiz dərs almaq">Ödənişsiz dərs almaq</option>
               <option value="İanə et (istədiyin qədər)">İanə et (istədiyin qədər)</option>
@@ -154,7 +156,7 @@
             </a>
           </div>
 
-          <button type="button" class="btn" onclick="registerUser('student')">Qeydiyyatdan keç və şəxsi kod al</button>
+          <button type="button" class="btn" id="stRegBtn">Qeydiyyatdan keç və şəxsi kod al</button>
           <div id="stRegResult"></div>
         </div>
       </div>
@@ -178,7 +180,7 @@
             <label>Tədris edəcəyi dərs</label>
             <select id="tcCourse"></select>
           </div>
-          <button type="button" class="btn" onclick="registerUser('teacher')">Müəllimə kimi qeydiyyatdan keç</button>
+          <button type="button" class="btn" id="tcRegBtn">Müəllimə kimi qeydiyyatdan keç</button>
           <div id="tcRegResult"></div>
         </div>
       </div>
@@ -190,7 +192,7 @@
             <label>Şəxsi kodunuz (Şagird və ya Müəllimə)</label>
             <input id="loginCodeInput" type="text" placeholder="Məs: MZA-S-4821 və ya MZA-T-9104" />
           </div>
-          <button type="button" class="btn" onclick="loginWithCode()">Daxil ol</button>
+          <button type="button" class="btn" id="loginCodeBtn">Daxil ol</button>
           <div id="loginMsg" style="margin-top:8px; font-size:13px; color:#b91c1c;"></div>
         </div>
       </div>
@@ -203,7 +205,7 @@
             <strong id="currentUserName"></strong>
             <div style="font-size:12px; color:var(--muted);" id="currentUserMeta"></div>
           </div>
-          <button type="button" class="btn small secondary" onclick="logout()">Çıxış</button>
+          <button type="button" class="btn small secondary" id="logoutBtn">Çıxış</button>
         </div>
       </div>
 
@@ -211,10 +213,10 @@
         Aylıq ödəniş paketi: ödənişi etdikdən sonra çeki WhatsApp-da şəxsiyə göndərə bilərsiniz.
       </div>
 
-      <div class="tabs">
-        <button type="button" class="tab-btn active" id="tabCenterBtn" onclick="switchAppTab('center', this)">Mərkəz Chat</button>
-        <button type="button" class="tab-btn" id="tabLessonsBtn" onclick="switchAppTab('lessons', this)">Dərs Otaqları</button>
-        <button type="button" class="tab-btn" id="tabListBtn" onclick="switchAppTab('info', this)">Siyahı / Cədvəl</button>
+      <div class="tabs" id="appTabs">
+        <button type="button" class="tab-btn active" id="tabCenterBtn" data-app-panel="center">Mərkəz Chat</button>
+        <button type="button" class="tab-btn" id="tabLessonsBtn" data-app-panel="lessons">Dərs Otaqları</button>
+        <button type="button" class="tab-btn" id="tabListBtn" data-app-panel="info">Siyahı / Cədvəl</button>
       </div>
 
       <div class="panel active" id="centerPanel">
@@ -226,7 +228,7 @@
           </div>
           <div class="row">
             <input id="centerImg" type="file" accept="image/*" style="flex:1;" />
-            <button type="button" class="btn small" onclick="sendMessage('center')">Göndər</button>
+            <button type="button" class="btn small" id="sendCenterBtn">Göndər</button>
           </div>
         </div>
       </div>
@@ -234,7 +236,7 @@
       <div class="panel" id="lessonsPanel">
         <div class="card">
           <label>Dərs seçin (hər dərsin öz ayrı chatı, PDF-i və Meet linki var)</label>
-          <select id="lessonSelect" onchange="renderLessonRoom()"></select>
+          <select id="lessonSelect"></select>
         </div>
 
         <div class="card">
@@ -255,7 +257,7 @@
               <label>Dərsin PDF faylı (chata və dərsə əlavə et)</label>
               <input id="pdfInput" type="file" accept="application/pdf" />
             </div>
-            <button type="button" class="btn small" onclick="saveLessonMeta()">PDF və Meet linkini paylaş</button>
+            <button type="button" class="btn small" id="saveMetaBtn">PDF və Meet linkini paylaş</button>
           </div>
 
           <div class="chat-box" id="lessonChatBox"></div>
@@ -264,7 +266,7 @@
           </div>
           <div class="row">
             <input id="lessonImg" type="file" accept="image/*" style="flex:1;" />
-            <button type="button" class="btn small" onclick="sendMessage('lesson')">Chata at</button>
+            <button type="button" class="btn small" id="sendLessonBtn">Chata at</button>
           </div>
         </div>
       </div>
@@ -274,4 +276,430 @@
           <h3>Dərs Cədvəli</h3>
           <div id="scheduleDisplay" style="font-size:13px; white-space:pre-line; margin-bottom:10px;"></div>
           <div id="teacherScheduleBox" class="hidden">
-            <textarea id="scheduleInput" rows
+            <textarea id="scheduleInput" rows="3" placeholder="Məs: Bazar ertəsi 18:00 — Əxlaq&#10;Çərşənbə 19:00 — Quran"></textarea>
+            <button type="button" class="btn small" style="margin-top:6px;" id="saveScheduleBtn">Cədvəli yenilə</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>Qeydiyyatdan Keçənlərin Siyahısı</h3>
+          <div id="usersList"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const CARD_NUMBERS = [
+        "4169 7388 5076 3362",
+        "4169 733 6565 8268"
+      ];
+      const WA_PHONE = "994500000000";
+
+      const COURSES = [
+        "Əxlaq",
+        "Əqaid",
+        "Məad",
+        "Məhdəviyyat",
+        "Qurandakı 25 peyğəmbərin həyatı",
+        "Quran",
+        "Tövhid",
+        "14 məsumun həyatı",
+        "İslamda əqidə əsasları",
+        "Məclislər"
+      ];
+
+      const DB_KEY = "mehdi_zuhur_academy_all_v4";
+      let currentUser = null;
+
+      function escapeHtml(str = "") {
+        return String(str)
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;")
+          .replace(/'/g, "&#39;");
+      }
+
+      function safeUrl(url = "") {
+        const trimmed = String(url).trim();
+        return /^https?:\/\//i.test(trimmed) ? trimmed : "";
+      }
+
+      function nowTime() {
+        return new Date().toLocaleTimeString("az-AZ", { hour: "2-digit", minute: "2-digit" });
+      }
+
+      function loadDB() {
+        try {
+          const raw = localStorage.getItem(DB_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            parsed.lessons = parsed.lessons || {};
+            COURSES.forEach(c => {
+              if (!parsed.lessons[c]) parsed.lessons[c] = { meet: "", pdfName: "", pdfData: "", chat: [] };
+            });
+            parsed.users = Array.isArray(parsed.users) ? parsed.users : [];
+            parsed.centerChat = Array.isArray(parsed.centerChat) ? parsed.centerChat : [];
+            parsed.schedule = parsed.schedule || "Dərs cədvəli hələ əlavə edilməyib.";
+            return parsed;
+          }
+        } catch (e) {}
+
+        const initial = {
+          users: [],
+          schedule: "Dərs cədvəli hələ əlavə edilməyib.",
+          centerChat: [
+            { sender: "Sistem", role: "admin", text: "Mehdi Zühur Academy mərkəz elan qrupuna xoş gəlmisiniz.", img: "", time: nowTime() }
+          ],
+          lessons: {}
+        };
+        COURSES.forEach(c => {
+          initial.lessons[c] = { meet: "", pdfName: "", pdfData: "", chat: [] };
+        });
+        saveDB(initial);
+        return initial;
+      }
+
+      function saveDB(db) {
+        try {
+          localStorage.setItem(DB_KEY, JSON.stringify(db));
+          return true;
+        } catch (e) {
+          alert("Brauzer yaddaşı doldu. Daha kiçik şəkil və ya PDF seçin.");
+          return false;
+        }
+      }
+
+      function switchAuthTab(panelId) {
+        document.querySelectorAll("#authSection .panel").forEach(p => p.classList.remove("active"));
+        document.querySelectorAll("#authTabs .tab-btn").forEach(b => {
+          b.classList.toggle("active", b.dataset.authPanel === panelId);
+        });
+        const target = document.getElementById(panelId);
+        if (target) target.classList.add("active");
+      }
+
+      function switchAppTab(name) {
+        document.getElementById("centerPanel").classList.toggle("active", name === "center");
+        document.getElementById("lessonsPanel").classList.toggle("active", name === "lessons");
+        document.getElementById("infoPanel").classList.toggle("active", name === "info");
+        document.querySelectorAll("#appTabs .tab-btn").forEach(b => {
+          b.classList.toggle("active", b.dataset.appPanel === name);
+        });
+        if (name === "center") renderCenterChat();
+        if (name === "lessons") renderLessonRoom();
+        if (name === "info") renderInfoTab();
+      }
+
+      function togglePaymentBox() {
+        const val = document.getElementById("stPackage").value;
+        const title = document.getElementById("paymentTitle");
+        const details = document.getElementById("paymentDetails");
+        const waLink = document.getElementById("waReceiptLink");
+
+        if (val === "Ödənişsiz dərs almaq") {
+          title.textContent = "Xoş gəlmisiniz";
+          details.innerHTML = `<div style="color:#0f766e;">Dərslərimiz sizin üçün ödənişsizdir. Qeydiyyatı tamamlayıb dərhal kodunuzla daxil ola bilərsiniz.</div>`;
+          waLink.style.display = "none";
+          return;
+        }
+
+        const cardsHtml = CARD_NUMBERS
+          .map((num, i) => `<div>Kart ${i + 1}: <strong>${escapeHtml(num)}</strong></div>`)
+          .join("");
+        waLink.style.display = "inline-block";
+
+        if (val === "Aylıq 5 AZN") {
+          title.textContent = "Aylıq 5 AZN Ödəniş";
+          details.innerHTML = `${cardsHtml}<div style="font-size:12px; color:var(--muted); margin-top:4px;">Hər ay ödənişdən sonra çeki WhatsApp-da şəxsiyə göndərin.</div>`;
+        } else {
+          title.textContent = "Könüllü İanə";
+          details.innerHTML = `${cardsHtml}<div style="font-size:12px; color:var(--muted); margin-top:4px;">İstədiyiniz məbləğdə ianə edib çeki WhatsApp-da paylaşa bilərsiniz.</div>`;
+        }
+      }
+
+      function generateUniqueCode(role, db) {
+        const prefix = role === "teacher" ? "MZA-T-" : "MZA-S-";
+        let code = "";
+        let guard = 0;
+        do {
+          code = prefix + Math.floor(1000 + Math.random() * 9000);
+          guard++;
+        } while (db.users.some(u => u.code === code) && guard < 1000);
+        return code;
+      }
+
+      function registerUser(role) {
+        const db = loadDB();
+        if (role === "student") {
+          const name = document.getElementById("stFullName").value.trim();
+          const phone = document.getElementById("stPhone").value.trim();
+          const email = document.getElementById("stEmail").value.trim();
+          const pkg = document.getElementById("stPackage").value;
+          const selectedCourses = [...document.querySelectorAll("#studentCoursesBox input:checked")].map(i => i.value);
+          if (!name || !phone || selectedCourses.length === 0) {
+            document.getElementById("stRegResult").innerHTML =
+              `<div class="code-box" style="color:#b91c1c;">Ad, telefon və ən azı 1 dərs seçin.</div>`;
+            return;
+          }
+          const code = generateUniqueCode("student", db);
+          db.users.push({ role: "student", name, phone, email, pkg, courses: selectedCourses, code });
+          if (!saveDB(db)) return;
+          const safeCode = escapeHtml(code);
+          document.getElementById("stRegResult").innerHTML = `
+            <div class="code-box">
+              Qeydiyyat tamamlandı! Şəxsi giriş kodunuz: <strong>${safeCode}</strong><br/>
+              <button type="button" class="btn small quick-login-btn" style="margin-top:8px;" data-code="${safeCode}">Kodla səhifəmə gir</button>
+            </div>`;
+        } else {
+          const name = document.getElementById("tcFullName").value.trim();
+          const phone = document.getElementById("tcPhone").value.trim();
+          const email = document.getElementById("tcEmail").value.trim();
+          const course = document.getElementById("tcCourse").value;
+          if (!name || !phone) {
+            document.getElementById("tcRegResult").innerHTML =
+              `<div class="code-box" style="color:#b91c1c;">Ad və telefon daxil edin.</div>`;
+            return;
+          }
+          const code = generateUniqueCode("teacher", db);
+          db.users.push({ role: "teacher", name, phone, email, courses: [course], code });
+          if (!saveDB(db)) return;
+          const safeCode = escapeHtml(code);
+          document.getElementById("tcRegResult").innerHTML = `
+            <div class="code-box">
+              Müəllimə qeydiyyatı tamamlandı! Şəxsi kodunuz: <strong>${safeCode}</strong><br/>
+              <button type="button" class="btn small quick-login-btn" style="margin-top:8px;" data-code="${safeCode}">Kodla səhifəmə gir</button>
+            </div>`;
+        }
+      }
+
+      function loginWithCode(forcedCode) {
+        const rawCode = typeof forcedCode === "string" ? forcedCode : document.getElementById("loginCodeInput").value;
+        const code = rawCode.trim().toUpperCase();
+        const db = loadDB();
+        const user = db.users.find(u => u.code === code);
+        if (!user) {
+          document.getElementById("loginMsg").textContent = "Bu kod tapılmadı. Əvvəl qeydiyyatdan keçin.";
+          return;
+        }
+        document.getElementById("loginMsg").textContent = "";
+        currentUser = user;
+        document.getElementById("authSection").classList.add("hidden");
+        document.getElementById("appSection").classList.remove("hidden");
+        document.getElementById("currentUserName").textContent = user.name;
+        document.getElementById("currentUserMeta").textContent =
+          `${user.role === "teacher" ? "Müəllimə" : "Şagird"} • Kod: ${user.code}`;
+
+        const showMonthly = user.role === "student" && user.pkg === "Aylıq 5 AZN";
+        document.getElementById("monthlyNotice").classList.toggle("hidden", !showMonthly);
+
+        const lessonSelect = document.getElementById("lessonSelect");
+        const allowed = user.role === "teacher" ? COURSES : (user.courses && user.courses.length ? user.courses : COURSES);
+        lessonSelect.innerHTML = allowed.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join("");
+        if (user.role === "teacher" && user.courses && user.courses[0]) {
+          lessonSelect.value = user.courses[0];
+        }
+
+        document.getElementById("teacherControls").classList.toggle("hidden", user.role !== "teacher");
+        document.getElementById("teacherScheduleBox").classList.toggle("hidden", user.role !== "teacher");
+
+        switchAppTab("center");
+        renderInfoTab();
+      }
+
+      function logout() {
+        currentUser = null;
+        document.getElementById("appSection").classList.add("hidden");
+        document.getElementById("authSection").classList.remove("hidden");
+      }
+
+      function readFileAsDataURL(file) {
+        return new Promise(resolve => {
+          if (!file) return resolve("");
+          const reader = new FileReader();
+          reader.onload = () => resolve(reader.result);
+          reader.onerror = () => resolve("");
+          reader.readAsDataURL(file);
+        });
+      }
+
+      async function sendMessage(target) {
+        if (!currentUser) return;
+        const db = loadDB();
+        const textEl = document.getElementById(target === "center" ? "centerText" : "lessonText");
+        const imgEl = document.getElementById(target === "center" ? "centerImg" : "lessonImg");
+        const text = textEl.value.trim();
+        const imgFile = imgEl.files[0];
+        if (imgFile && imgFile.size > 1500000) {
+          alert("Şəkil 1.5 MB-dan kiçik olmalıdır.");
+          return;
+        }
+        const img = await readFileAsDataURL(imgFile);
+        if (!text && !img) return;
+
+        const msg = { sender: currentUser.name, role: currentUser.role, text, img, time: nowTime() };
+        if (target === "center") {
+          db.centerChat.push(msg);
+          if (!saveDB(db)) return;
+          textEl.value = "";
+          imgEl.value = "";
+          renderCenterChat();
+        } else {
+          const course = document.getElementById("lessonSelect").value;
+          db.lessons[course].chat.push(msg);
+          if (!saveDB(db)) return;
+          textEl.value = "";
+          imgEl.value = "";
+          renderLessonRoom();
+        }
+      }
+
+      function renderChatList(boxId, list) {
+        const box = document.getElementById(boxId);
+        if (!list.length) {
+          box.innerHTML = `<div style="font-size:12.5px; color:var(--muted);">Hələ mesaj yoxdur.</div>`;
+          return;
+        }
+        box.innerHTML = list.map(m => {
+          const roleLabel = m.role === "teacher" ? "Müəllimə" : m.role === "admin" ? "Mərkəz" : "Şagird";
+          const imgSrc = m.img && /^data:image\//.test(m.img) ? m.img : "";
+          return `
+            <div class="msg">
+              <div class="msg-meta"><strong>${escapeHtml(m.sender)}</strong> (${roleLabel}) • ${escapeHtml(m.time)}</div>
+              ${m.text ? `<div>${escapeHtml(m.text)}</div>` : ""}
+              ${imgSrc ? `<img src="${imgSrc}" alt="şəkil" />` : ""}
+            </div>`;
+        }).join("");
+        box.scrollTop = box.scrollHeight;
+      }
+
+      function renderCenterChat() {
+        renderChatList("centerChatBox", loadDB().centerChat);
+      }
+
+      async function saveLessonMeta() {
+        if (!currentUser || currentUser.role !== "teacher") return;
+        const course = document.getElementById("lessonSelect").value;
+        const meetRaw = document.getElementById("meetInput").value.trim();
+        const meet = safeUrl(meetRaw);
+        if (meetRaw && !meet) {
+          alert("Meet linki http:// və ya https:// ilə başlamalıdır.");
+          return;
+        }
+        const pdfFile = document.getElementById("pdfInput").files[0];
+        if (pdfFile && pdfFile.size > 2000000) {
+          alert("PDF 2 MB-dan kiçik olmalıdır.");
+          return;
+        }
+        const db = loadDB();
+        if (meet) db.lessons[course].meet = meet;
+        if (pdfFile) {
+          db.lessons[course].pdfName = pdfFile.name;
+          db.lessons[course].pdfData = await readFileAsDataURL(pdfFile);
+        }
+        if (!saveDB(db)) return;
+        document.getElementById("meetInput").value = "";
+        document.getElementById("pdfInput").value = "";
+        renderLessonRoom();
+      }
+
+      function renderLessonRoom() {
+        const course = document.getElementById("lessonSelect").value;
+        if (!course) return;
+        const room = loadDB().lessons[course] || { meet: "", pdfName: "", pdfData: "", chat: [] };
+        document.getElementById("roomTitle").textContent = `${course} — Dərs Otağı`;
+        const validMeet = safeUrl(room.meet);
+        document.getElementById("roomMeetDisplay").innerHTML = validMeet
+          ? `<a href="${escapeHtml(validMeet)}" target="_blank" rel="noopener noreferrer">${escapeHtml(validMeet)}</a>`
+          : "Hələ əlavə edilməyib";
+        const validPdf = room.pdfData && /^data:application\/pdf/.test(room.pdfData) ? room.pdfData : "";
+        document.getElementById("roomPdfDisplay").innerHTML = validPdf
+          ? `<a class="pdf-link" href="${validPdf}" download="${escapeHtml(room.pdfName || "ders.pdf")}">${escapeHtml(room.pdfName || "ders.pdf")} (Yüklə)</a>`
+          : escapeHtml(room.pdfName || "Hələ yüklənməyib");
+        renderChatList("lessonChatBox", room.chat || []);
+      }
+
+      function saveSchedule() {
+        if (!currentUser || currentUser.role !== "teacher") return;
+        const val = document.getElementById("scheduleInput").value.trim();
+        if (!val) return;
+        const db = loadDB();
+        db.schedule = val;
+        if (!saveDB(db)) return;
+        renderInfoTab();
+      }
+
+      function renderInfoTab() {
+        const db = loadDB();
+        document.getElementById("scheduleDisplay").textContent = db.schedule;
+        const list = document.getElementById("usersList");
+        if (!db.users.length) {
+          list.innerHTML = `<div style="font-size:12.5px; color:var(--muted);">Hələ heç kim qeydiyyatdan keçməyib.</div>`;
+          return;
+        }
+        list.innerHTML = db.users.map(u => `
+          <div class="list-item">
+            <strong>${escapeHtml(u.name)}</strong>
+            <span class="badge ${u.role === "teacher" ? "teacher-badge" : ""}">
+              ${u.role === "teacher" ? "Müəllimə" : "Şagird"}
+            </span>
+            <div style="font-size:12px; color:var(--muted); margin-top:2px;">
+              Kod: ${escapeHtml(u.code)} • Dərslər: ${escapeHtml((u.courses || []).join(", "))}
+            </div>
+          </div>
+        `).join("");
+      }
+
+      function init() {
+        const box = document.getElementById("studentCoursesBox");
+        const tcSel = document.getElementById("tcCourse");
+        box.innerHTML = COURSES.map(c => {
+          const safeC = escapeHtml(c);
+          return `<label class="course-item"><input type="checkbox" value="${safeC}" /> ${safeC}</label>`;
+        }).join("");
+        tcSel.innerHTML = COURSES.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join("");
+
+        document.getElementById("waReceiptLink").href =
+          `https://wa.me/${WA_PHONE}?text=${encodeURIComponent("Salam, Mehdi Zühur Academy ödəniş çekini göndərirəm.")}`;
+        togglePaymentBox();
+
+        document.querySelectorAll("#authTabs .tab-btn").forEach(btn => {
+          btn.addEventListener("click", () => switchAuthTab(btn.dataset.authPanel));
+        });
+        document.querySelectorAll("#appTabs .tab-btn").forEach(btn => {
+          btn.addEventListener("click", () => switchAppTab(btn.dataset.appPanel));
+        });
+
+        document.getElementById("stPackage").addEventListener("change", togglePaymentBox);
+        document.getElementById("stRegBtn").addEventListener("click", () => registerUser("student"));
+        document.getElementById("tcRegBtn").addEventListener("click", () => registerUser("teacher"));
+        document.getElementById("loginCodeBtn").addEventListener("click", () => loginWithCode());
+        document.getElementById("logoutBtn").addEventListener("click", logout);
+        document.getElementById("sendCenterBtn").addEventListener("click", () => sendMessage("center"));
+        document.getElementById("sendLessonBtn").addEventListener("click", () => sendMessage("lesson"));
+        document.getElementById("saveMetaBtn").addEventListener("click", saveLessonMeta);
+        document.getElementById("saveScheduleBtn").addEventListener("click", saveSchedule);
+        document.getElementById("lessonSelect").addEventListener("change", renderLessonRoom);
+
+        document.addEventListener("click", e => {
+          const qBtn = e.target.closest(".quick-login-btn");
+          if (qBtn) {
+            const code = qBtn.dataset.code || "";
+            switchAuthTab("codeLogin");
+            document.getElementById("loginCodeInput").value = code;
+            loginWithCode(code);
+          }
+        });
+      }
+
+      if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", init);
+      } else {
+        init();
+      }
+    })();
+  </script>
+</body>
+</html>
